@@ -8,6 +8,7 @@ const passwordResetRoutes = require(
 const reviewRoutes = require("./modules/reviews/reviews.routes");
 const agentRoutes = require("./modules/agents/agents.routes");
 const notificationRoutes = require("./modules/notifications/notifications.routes");
+const dashboardRoutes = require("./modules/dashboard/dashboard.routes");
 
 const app = express();
 
@@ -21,7 +22,7 @@ app.get("/", (req, res) => {
   });
 });
 
-// Database connection check.
+// Database connection check & module routes.
 app.use("/api/health", healthRoutes);
 app.use("/api/auth", authRoutes);
 app.use("/api/users", userRoutes);
@@ -29,6 +30,7 @@ app.use("/api/auth", passwordResetRoutes);
 app.use("/api/reviews", reviewRoutes);
 app.use("/api/agents", agentRoutes);
 app.use("/api/notifications", notificationRoutes);
+app.use("/api/dashboard", dashboardRoutes);
 
 // Handle URLs that do not exist.
 app.use((req, res) => {
@@ -47,7 +49,7 @@ app.use((error, req, res, next) => {
   res.status(status).json({
     success: false,
     message:
-      status >= 500 ? "Internal server error" : "Invalid request",
+      status >= 500 ? "Internal server error" : error.message || "Invalid request",
   });
 });
 

@@ -1,42 +1,52 @@
 const express = require("express");
-const { body, param } = require("express-validator");
 const authenticate = require("../../middleware/authenticate");
 const validate = require("../../middleware/validate");
 const controller = require("./agents.controller");
+const {
+  createConversationValidation,
+  conversationIdValidation,
+  postMessageValidation,
+  createReminderValidation,
+} = require("./agents.validation");
 
 const router = express.Router();
 
 router.use(authenticate);
 
+// Conversations
 router.get("/conversations", controller.getMyConversations);
-
 router.post(
   "/conversations",
-  body("agent_type")
-    .optional()
-    .isIn(["BOOKING", "GENERAL"])
-    .withMessage("agent_type must be BOOKING or GENERAL."),
+  createConversationValidation,
   validate,
   controller.createConversation
 );
-
 router.get(
   "/conversations/:id",
-  param("id").isInt({ min: 1 }).toInt(),
+  conversationIdValidation,
   validate,
   controller.getConversationDetail
 );
-
 router.post(
   "/conversations/:id/messages",
-  param("id").isInt({ min: 1 }).toInt(),
-  body("content")
-    .isString()
-    .trim()
-    .isLength({ min: 1, max: 2000 })
-    .withMessage("Message content is required."),
+  postMessageValidation,
   validate,
   controller.postMessage
+);
+
+// Service Reminders (004_reminders_and_chat.sql)
+router.get("/reminders", controller.getMyReminders);
+router.post(
+  "/reminders",
+  createReminderValidation,
+  validate,
+  controller.addReminder
+);
+router.delete(
+  "/reminders/:id",
+  conversationIdValidation,
+  validate,
+  controller.removeReminder
 );
 
 module.exports = router;
