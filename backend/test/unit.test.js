@@ -68,7 +68,7 @@ test("setting catalog rejects unknown keys, masked secrets, string booleans and 
   ])
     assert.doesNotThrow(() => validateSetting(key, value));
 });
-test("OpenAPI document validates and describes all mounted API methods", async () => {
+test("OpenAPI document validates the unified core API documentation", async () => {
   const parser = require("@apidevtools/swagger-parser");
   const spec = await parser.validate(require("../docs/openapi.json"));
   assert.equal(spec.openapi, "3.0.3");
@@ -77,7 +77,7 @@ test("OpenAPI document validates and describes all mounted API methods", async (
       (count, path) => count + Object.keys(path).length,
       0,
     ),
-    24,
+    117,
   );
 });
 

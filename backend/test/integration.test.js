@@ -164,7 +164,7 @@ test("Dab Automotive PostgreSQL and HTTP integration", async (t) => {
               "SELECT COUNT(*)::integer AS n FROM schema_migrations",
             )
           ).rows[0].n,
-          6,
+          fs.readdirSync(path.join(root,"database/migrations")).filter(n=>n.endsWith(".sql")).length,
         );
         assert.equal(
           (
@@ -194,7 +194,7 @@ test("Dab Automotive PostgreSQL and HTTP integration", async (t) => {
           for (const file of fs
             .readdirSync(path.join(root, "database/migrations"))
             .sort()
-            .filter((n) => n.endsWith(".sql") && n < "006")) {
+            .filter((n) => ["001_create_auth_tables.sql","002_rbac_and_audit.sql","003_user_status_permission.sql","004_user_role_permission.sql","005_audit_logs_permission.sql"].includes(n))) {
             await old.query(
               fs.readFileSync(
                 path.join(root, "database/migrations", file),
@@ -710,6 +710,7 @@ test("Dab Automotive PostgreSQL and HTTP integration", async (t) => {
     await t.test(
       "reports mark absent teammate data unavailable, not zero profit",
       async () => {
+        for(const name of ['insha_workshop_revenue','insha_store_revenue','insha_reporting_jobs','insha_reporting_bays','insha_reporting_orders','insha_reporting_reviews'])await appPool.query(`DROP VIEW ${name}`);
         const r = await api(
           "GET",
           "/api/reports/profit-loss?start_date=2026-11-01&end_date=2026-11-30",

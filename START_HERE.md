@@ -1,84 +1,88 @@
-# Insha — start here
+# Start here — Dab Automotive integrated backend
 
-Your existing registration, login, OTP, profile, staff approval, role and status flows are preserved. The missing audit service is included. This package adds your remaining independent administration and expense features, plus reports/dashboard APIs with documented teammate integration points.
+This folder combines the uploaded team source snapshots. It does not change your GitHub branches or your existing database. Use this extracted folder for the first verification run. Keep your original project and `.env` as a backup.
 
-## 1. Keep a backup
+## 1. Install and prepare
 
-Keep your old project folder. Back up your existing `dab_automotive` database through pgAdmin before applying migrations. Do not drop the database, delete old accounts or edit previously applied migration files.
+Use Node.js 22 or newer and a running PostgreSQL server. Open this folder in VS Code. In its terminal, run each command separately:
 
-## 2. Extract into a separate folder
-
-Extract this ZIP, open the extracted `dab-automotive` folder in VS Code, then open a terminal and run:
-
-```bash
+```powershell
 cd backend
-npm ci
 ```
 
-The package intentionally does not include `node_modules`, `.git` or your real `.env`.
+```powershell
+npm ci --omit=optional
+```
 
-## 3. Bring your local configuration across
-
-Privately copy your old `backend/.env` into this new `backend` folder. This keeps your PostgreSQL credentials, JWT secret and OTP secret.
-
-Then run:
-
-```bash
+```powershell
 npm run setup:local
 ```
 
-This preserves existing non-empty values and generates any missing JWT, OTP and settings-encryption keys. It does not print the keys. Check `.env` still points to your existing `dab_automotive` database. Keep `MAIL_MODE=test` for your current Ethereal setup.
+Open `backend/.env`. Set your own PostgreSQL username and password. Keep the generated JWT, OTP and encryption secrets private. Set:
 
-Do not replace `SETTINGS_ENCRYPTION_KEY` after storing API keys: old encrypted values need that same key. Back it up privately with your environment configuration.
+```dotenv
+PGHOST=localhost
+PGPORT=5432
+PGDATABASE=dab_automotive_integration
+PGUSER=postgres
+PGPASSWORD="YOUR_LOCAL_POSTGRES_PASSWORD"
+```
 
-## 4. Apply pending migrations
+Do not paste the placeholder password literally. Do not overwrite your original project's `.env`.
 
-```bash
+## 2. Create a separate database
+
+In pgAdmin, connect to PostgreSQL, right-click **Databases → Create → Database**. Name it `dab_automotive_integration` and save. This new database is separate from your old `dab_automotive` database.
+
+Back in the backend terminal:
+
+```powershell
 npm run migrate
 ```
 
-Previously applied migrations 001–005 will be skipped. If 005 was not yet applied, it will run. Migration 006 adds settings, expenses, indexes and permissions. It does not recreate or clear your existing user tables.
+All migrations must finish successfully. Do not manually run teammate SQL files or renumber the migrations. The migration runner records full filenames, so matching numeric prefixes are intentional.
 
-Coordinate the `006_insha_settings_expenses_permissions.sql` filename with your group before merging. If another teammate already uses 006, agree on a unique next filename before anyone applies or commits the migration. Do not rename migrations already applied to your database.
+## 3. Create your Owner
 
-Your existing Owner ID/email/password are unchanged. Do not seed another Owner if you already have one. The seed command is for a fresh database only.
+Fill these values in the new `.env`, using your own email and a new password of at least 12 characters:
 
-## 5. Start once
+```dotenv
+BOOTSTRAP_OWNER_NAME=Insha Owner
+BOOTSTRAP_OWNER_EMAIL=YOUR_OWNER_EMAIL
+BOOTSTRAP_OWNER_PHONE=YOUR_PHONE
+BOOTSTRAP_OWNER_PASSWORD="YOUR_CHOSEN_PASSWORD"
+```
 
-Stop the backend running from your old folder with Ctrl+C, then in the new folder run:
+Run:
 
-```bash
+```powershell
+npm run seed:owner
+```
+
+Save your login privately, then remove only the four `BOOTSTRAP_OWNER_...` lines. Keep PostgreSQL and application secrets. Existing accounts from your old database are not automatically copied into this new database.
+
+## 4. Start and open Swagger
+
+```powershell
 npm run dev
 ```
 
-Open:
+Open http://localhost:5000/api/docs in your browser. Keep this terminal running. To stop it, click the terminal and press Ctrl+C. If port 5000 is already used, stop the old backend first.
 
-- `http://localhost:5000/api/health` — checks PostgreSQL.
-- `http://localhost:5000/api/docs` — Swagger API documentation and interactive requests.
+1. Expand **Authentication → POST /auth/login**.
+2. Click **Try it out**, enter your Owner email/password, then **Execute**.
+3. Copy only the returned access token.
+4. Click **Authorize**, paste the token without adding `Bearer`, click **Authorize**, then **Close**.
+5. Use **Users → POST /users** to create an Administrator and other approved test users. Choose unique emails/phones and private passwords.
 
-If port 5000 is busy, stop the older server terminal. Run only one copy on this port.
+Different roles have different permissions. Settings requires an Administrator token; Owner financial reports require an Owner token. Log in again and replace the authorized token when switching roles. Role/status changes invalidate the affected user's previous tokens.
 
-## 6. Run the simple checks
+## 5. Test the complete workflow
 
-Open a second terminal inside `backend`:
+See `backend/docs/DEMO_WALKTHROUGH.md`. IDs in examples must be replaced with the IDs returned by your own requests.
 
-```bash
-npm run check
-npm test
-```
+The backend, migrations, private Socket.IO tracking, invoices/PDF, inventory/store and reporting run without downloading AI models or WhatsApp browser software. For email and optional AI configuration, read `backend/docs/SETTINGS.md` and `backend/docs/EXTERNAL_SERVICES.md`.
 
-Then follow `backend/docs/POSTMAN_GUIDE.md`. Import the collection and environment from `backend/docs`; their passwords/tokens are empty. Your Owner can now create the separate Administrator directly through protected `POST /api/users`.
+## 6. GitHub comes after local verification
 
-## 7. Understand the reports
-
-Expenses and settings work independently. Financial reports and business dashboard widgets need teammates' source views. Until those are connected, `complete: false` and null revenue/profit are expected. Do not add fake revenue or test fixture views to your actual project database to make these fields look complete.
-
-Share `backend/docs/TEAM_INTEGRATION.md` with Sana, Talha, Roman and Aniqa. That document specifies what they need to expose without requiring their full unfinished code now.
-
-## 8. Move verified code back to your Git repository
-
-Once the extracted copy starts successfully, stop it. Copy its backend source, migrations, scripts, tests, docs, package files and `.env.example` into your original Git working folder. Keep that original folder's `.git` and private `.env`; do not copy `node_modules` or local Postman credentials.
-
-In the original repository, review `git status`. Create a branch such as `insha/admin-finance` starting from your latest Insha branch. Stage only the intended code and documentation, review the diff, commit and push. Do not force-push or replace teammates' folders. The returned ZIP has not been pushed or merged automatically.
-
-See `backend/docs/HANDOFF.md` for status text and the exact remaining integration boundaries.
+This ZIP integrates source files; it is not a Git merge and contains no `.git` history. Keep all teammates' branches. Do not copy `.env`, `node_modules` or login-session folders into Git. Your previous integration worktree may still have an unfinished merge: run `git status` there before copying anything. See `backend/docs/GIT_HANDOFF.md`.

@@ -16,12 +16,19 @@ async function startServer() {
 
     console.log("PostgreSQL connected successfully");
 
-    const server = app.listen(PORT, () => {
+    const server = require('http').createServer(app);
+    const io = require('./integrations/socket.service').attachSocket(server,app);
+    let stopReminders=()=>{};
+    server.listen(PORT, () => {
       console.log(`Backend running at http://localhost:${PORT}`);
+      if(process.env.REMINDERS_ENABLED==='true') stopReminders=require('./modules/reminders/reminder.service').startReminderScheduler();
     });
 
     for (const signal of ["SIGINT", "SIGTERM"]) {
       process.once(signal, () => {
+        stopReminders();
+        io.disconnectSockets(true);
+        io.close();
         server.close(async () => {
           await pool.end();
           process.exit(0);

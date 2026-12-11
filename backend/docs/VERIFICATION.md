@@ -1,52 +1,29 @@
-# Verification — 26 November 2026
+# Verification — 5 December 2026
 
-## Environment
+Tested in this workspace on Node.js 24 and PostgreSQL 17.12, using an isolated disposable database. The Windows installation procedure is supplied but was not executed on your laptop.
 
-- Node.js 24.22.3
-- PostgreSQL 17.12, separate local test server
-- Application's real Express routes, validation, JWT authentication, permissions, SQL and migrations
-- Email-delivery functions replaced only inside the test process with an in-memory capture stub; no real inbox delivery was claimed
+## Automated suites
 
-## Results
+- `npm run check`: JavaScript syntax across src, database, scripts, test and tests.
+- `npm test`: 6 passing unit/documentation/setup tests; OpenAPI 3 document validates and includes 117 core HTTP operations.
+- `npm run test:integration`: 19 passing authentication/admin/finance scenarios, plus the parent test (20 reported by Node).
+- `npm run test:talha`: 7 passing customer/vehicle/catalogue/booking/pickup/reminder scenarios.
+- `npm run test:team`: 11 passing cross-module scenarios, plus the parent test (12 reported by Node).
 
-| Check | Result |
-| --- | --- |
-| JavaScript syntax checks | Passed |
-| Unit tests | 6 passed |
-| PostgreSQL/HTTP integration scenarios | 19 passed |
-| OpenAPI 3.0.3 validation | Passed; 24 operations |
-| Fresh migration setup and rerun | Passed |
-| Upgrade from 001–005 with an existing account | Passed; user ID and stored password value preserved |
-| Actual `src/server.js` startup, database health and shutdown | Passed |
+Total: 43 individual test scenarios; Node reports 45 including two parent containers. Detailed terminal output is in `test-results.txt`.
 
-The Node test runner reports 20 integration tests because it also counts the parent test containing the 19 scenarios.
+## What was exercised
 
-## Tested behavior
+Fresh installation of all 22 SQL migrations, rerun safety and upgrade from older Insha auth/account migrations; registration and duplicate validation; login lockout; OTP expiry/replacement/reuse/attempt limits; role/status token revocation; self/last-owner protection; private profiles; audit filtering; encrypted settings and no-secret audit; expenses and exact reporting totals; malformed request handling; real server startup/shutdown.
 
-- Public registration, duplicate email and blocked public privileged-role registration.
-- Protected account creation/editing, rejection of role mass assignment and token invalidation after admin edits.
-- Own-profile persistence and invalid-language rejection.
-- Pending staff cannot log in; approval/rejection and bypass prevention.
-- Role change/reversal, revoked tokens, self-change prevention and last-active-Owner protection.
-- Deactivation, reactivation, inactive login rejection and stale-token rejection.
-- Five-password-attempt lockout and simulated expiry without waiting 15 minutes.
-- OTP replacement, one-time consumption, expiration, five wrong attempts, cooldown, hourly limit and password-reset JWT revocation.
-- Audit permissions, filtering, pagination beyond the last page, invalid/repeated query values and no delete route.
-- Settings permission checks, encryption at rest, masked reads, server-side decryption, atomic validation and secret-free audit details.
-- Ciphertext tampering, wrong encryption key and swapping ciphertext between setting names are rejected.
-- Expense CRUD, date and amount validation, Owner write/Admin read permissions, soft deletion and audit history.
-- Missing reporting contracts produce null revenue/profit rather than fabricated zero figures.
-- Connected test views produce exact totals, signed refunds and correct inclusive UTC date boundaries; duplicate receipts, missing receipt dates and wrong currencies are rejected.
-- Dashboard output differs by role; absent integrations remain explicit.
-- Concurrent Owner demotion/deactivation leaves at least one active Owner.
-- Existing local configuration values survive the setup script unchanged.
+Customer profiles and vehicles/history; catalogue permissions; concurrent bookings for one bay; rescheduling/reminders; ownership checks; worker creation/attendance; job assignment/state transitions; insufficient parts approval rollback; captured issued-parts billing; invoice generation/PDF; overpayment and fractional-cent rejection; private photo download and invalid-image rejection; authenticated Socket.IO rooms and revoked tokens; product compatibility; concurrent checkout for last stock; order idempotency; payment/refund/cancellation and stock release; verified reviews/moderation; actual booking confirmation; reminder deduplication; private conversations; concurrent ordered chat turns; provider adapter contracts against a local mock server.
 
-## Limits that remain
+## Dependency review
 
-- The user's Windows/PostgreSQL 19 environment and existing database contents were not accessible here. Follow START_HERE.md and check local startup.
-- Real Ethereal/SMTP delivery was not exercised in this run. Existing email code and SMTP configuration support are included; actual credentials/delivery remain a local check.
-- Reporting was verified against isolated contract fixtures, not teammates' actual tables. Source mapping, ledger reconciliation and full team integration remain pending.
-- No Google/Llama/BERT call, agent scheduler, frontend, deployed HTTPS setup or 100-concurrent-user performance test was run. Configuration storage does not implement teammates' integrations.
-- GitHub push/merge, Jira updates, instructor collaborator invitations and the whole-group final ZIP are outside this returned code package.
+`npm audit --omit=optional` reported **0 vulnerabilities** for the installed core/development dependency graph at verification time. Nodemon is pinned to 3.1.11 and the test client's nested WebSocket dependency is overridden to a patched compatible 8.x release. The package lock was regenerated and installation checked. Optional WhatsApp/browser dependencies were excluded; their dependency audit is not covered by this result. Advisory results can change over time.
 
-Run `npm run check`, `npm test`, and the isolated `npm run test:integration` as documented in README.md to reproduce checks.
+## Limits of verification
+
+No real SMTP email, WhatsApp message, paid voice call, translation-provider request or live Llama/BERT inference was sent during automated tests. Email and AI providers were replaced by test implementations. The optional Python service passed syntax parsing; model download/inference was not executed. No production data, live database or GitHub branch was modified. This is a source-integration ZIP, not a Git history merge.
+
+The reports are cash-basis operational reports; store payments are manual receipts, pickup distance is straight-line, and shipping/tax remain zero. Exact limitations and configuration are documented in EXTERNAL_SERVICES.md. The test suite is evidence for covered behaviours, not a claim that every possible deployment or input is verified.

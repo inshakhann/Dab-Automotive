@@ -1,0 +1,106 @@
+npm warn Unknown env config "http-proxy". This will stop working in the next major version of npm. See `npm help npmrc` for supported config options.
+
+> backend@1.0.0 check
+> node scripts/check-syntax.js
+
+JavaScript syntax checks passed.
+npm warn Unknown env config "http-proxy". This will stop working in the next major version of npm. See `npm help npmrc` for supported config options.
+
+> backend@1.0.0 test
+> node --test test/unit.test.js
+
+✔ calendar validation catches rollover, zero years and non-string values (1.732759ms)
+✔ money arithmetic is exact for decimals, negative values and large sums (0.351824ms)
+✔ encryption uses random IVs and rejects tampering, wrong keys and swapped settings (1.393945ms)
+✔ setting catalog rejects unknown keys, masked secrets, string booleans and credential URLs (18.948166ms)
+✔ OpenAPI document validates the unified core API documentation (150.547981ms)
+✔ local setup preserves existing secrets and database credentials (3.615607ms)
+ℹ tests 6
+ℹ suites 0
+ℹ pass 6
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 324.119808
+npm warn Unknown env config "http-proxy". This will stop working in the next major version of npm. See `npm help npmrc` for supported config options.
+
+> backend@1.0.0 test:integration
+> node --test --test-concurrency=1 test/integration.test.js
+
+▶ Dab Automotive PostgreSQL and HTTP integration
+  ✔ fresh migrations, reruns and bootstrap are safe (5.139188ms)
+  ✔ upgrade from migrations 001-005 preserves existing accounts (248.793713ms)
+  ✔ registration validates, prevents privileged signup and duplicate email (472.914523ms)
+  ✔ account creation and editing are protected, audited and reject mass assignment (252.720686ms)
+  ✔ profile updates persist with no privilege escalation (7.842427ms)
+  ✔ staff approval and rejection enforce pending registration (1100.606887ms)
+  ✔ role updates revoke tokens and protect self and last owner (466.423821ms)
+  ✔ status changes prevent inactive login and revoke old sessions (440.457636ms)
+  ✔ five wrong passwords lock account and expiry permits a fresh login (1347.895718ms)
+  ✔ OTP replacement, single use and JWT invalidation (1593.927762ms)
+  ✔ OTP expiry, attempt limit, cooldown and hourly cap (1801.691872ms)
+  ✔ audit API enforces admin access, filters, pagination and date validation (25.863114ms)
+  ✔ settings are encrypted, masked, validated and audited without secrets (16.360424ms)
+  ✔ expense CRUD validates money, uses permissions and preserves deletion audit (32.880952ms)
+  ✔ reports mark absent teammate data unavailable, not zero profit (16.586064ms)
+  ✔ connected fixture views produce exact totals, refunds and role-specific dashboards (41.326806ms)
+  ✔ malformed JSON and unsupported routes return safe errors; docs are served (9.069787ms)
+  ✔ real server entry point starts and shuts down cleanly (469.777542ms)
+  ✔ concurrent demotion/deactivation cannot remove every active Owner (449.350284ms)
+✔ Dab Automotive PostgreSQL and HTTP integration (11591.892701ms)
+ℹ tests 20
+ℹ suites 0
+ℹ pass 20
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 11684.965786
+npm warn Unknown env config "http-proxy". This will stop working in the next major version of npm. See `npm help npmrc` for supported config options.
+
+> backend@1.0.0 test:talha
+> node --test tests/talha-modules.test.js
+
+✔ 1. Swagger API docs endpoint is accessible (225.513894ms)
+✔ 2. Authentication and validation guard checks (18.179993ms)
+✔ 3. Customer Profile CRUD (17.354577ms)
+✔ 4. Vehicle CRUD, duplicate plate check, ownership isolation, and soft delete (26.517841ms)
+✔ 5. Services, Service Packages, and Workshop Bays (10.122406ms)
+✔ 6. Slots, Booking Creation, Maintenance History, Pickup Estimate & Request, Reschedule, Job Card Lock & Cancel (44.548947ms)
+✔ 7. Reminder Agent detects delayed jobs and unconfirmed bookings (23.30803ms)
+ℹ tests 7
+ℹ suites 0
+ℹ pass 7
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 734.551982
+npm warn Unknown env config "http-proxy". This will stop working in the next major version of npm. See `npm help npmrc` for supported config options.
+
+> backend@1.0.0 test:team
+> node --test --test-concurrency=1 test/team.test.js
+
+▶ Combined team workflows
+  ✔ catalogue writes require staff; customer profile, vehicle and pickup integrate (76.888978ms)
+  ✔ concurrent bookings cannot occupy the same bay; reminders and ownership work (44.805702ms)
+  ✔ workers, attendance, job ownership and booking freeze (80.243712ms)
+  ✔ inventory, allocation, low stock and atomic parts requisition (33.014368ms)
+  ✔ authenticated live tracking, state machine, completion, invoice and private PDF (111.209094ms)
+  ✔ product catalogue, compatibility and concurrent checkout prevent overselling (50.620772ms)
+  ✔ order state transitions, payment and delivery feed reporting (50.200919ms)
+  ✔ reviews link real purchases, offline sentiment remains unanalysed, moderation works (23.906113ms)
+Request failed: Error
+  ✔ agents honour settings; booking confirmation reserves a real slot; reminders deduplicate (66.676391ms)
+  ✔ AI adapters use configured providers and conversation turns remain ordered (74.189753ms)
+  ✔ refund then cancellation restores reservations once (30.925383ms)
+✔ Combined team workflows (1280.969592ms)
+ℹ tests 12
+ℹ suites 0
+ℹ pass 12
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 1382.249984

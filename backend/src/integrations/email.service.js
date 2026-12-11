@@ -144,3 +144,18 @@ module.exports = {
   sendPasswordResetOtp,
   sendStaffDecisionEmail,
 };
+
+async function sendBookingReminder(r) {
+ const {transport,from}=await getMailer();
+ const info=await transport.sendMail({from,to:r.email,subject:`Booking reminder: ${r.bookingReference}`,text:`Hello ${r.fullName || ''}, your ${r.packageName} booking ${r.bookingReference} for ${r.make} ${r.model} starts at ${new Date(r.startTime).toLocaleString('en-PK',{timeZone:'Asia/Karachi'})}.`});
+ if(!info.accepted?.length) throw new Error('Email was not accepted.');
+ if(mailMode==='test') console.log('Open booking reminder test email:',nodemailer.getTestMessageUrl(info));
+}
+async function sendOwnerOperationalAlert(r) {
+ const {transport,from}=await getMailer();
+ const info=await transport.sendMail({from,to:r.email,subject:r.title,text:r.message});
+ if(!info.accepted?.length) throw new Error('Email was not accepted.');
+ if(mailMode==='test') console.log('Open operational test email:',nodemailer.getTestMessageUrl(info));
+}
+module.exports.sendBookingReminder=sendBookingReminder;
+module.exports.sendOwnerOperationalAlert=sendOwnerOperationalAlert;

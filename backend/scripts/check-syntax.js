@@ -13,6 +13,6 @@ function visit(dir) {
     }
   }
 }
-for (const dir of ["src", "database", "scripts", "test"])
+for (const dir of ["src", "database", "scripts", "test", "tests"])
   visit(path.join(__dirname, "..", dir));
 console.log("JavaScript syntax checks passed.");

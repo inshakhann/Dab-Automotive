@@ -44,21 +44,9 @@ Secrets use AES-256-GCM with a fresh 12-byte IV, an authentication tag and the s
 
 Changing an encryption key without migrating existing ciphertext makes old secrets unreadable. Preserve the key privately. No credential is included in this ZIP.
 
-## Teammate integration
+## Integrated runtime use
 
-Adapters should read settings from the server-only service, for example:
-
-```javascript
-const { getSetting } = require("../modules/settings/settings.service");
-const enabled = await getSetting("agents.booking.enabled");
-if (!enabled) {
-  // Return your module's documented disabled response.
-}
-const apiKey = await getSetting("llama.api_key");
-const baseUrl = await getSetting("llama.base_url");
-```
-
-Adjust the relative import path for the caller. Never expose `getSetting` as an HTTP route or return a decrypted secret to the frontend. No caching is used here, so reads see committed updates. Enabling a setting stores configuration; it does not implement or start a missing teammate's agent/scheduler.
+General-agent Llama and review BERT adapters consume provider URL/key settings. Agent enable flags gate conversations and scheduler execution. Reminder interval and maintenance lead time are applied by the scheduler. Booking reminders remain 24 and 2 hours. Some retained configuration keys are reserved rather than actively used: maps.api_key, translate.api_key, booking/reminder prompts, and workshop metadata. See EXTERNAL_SERVICES.md for the exact behaviour; storing a key does not prove a provider is connected.
 
 ## Email
 

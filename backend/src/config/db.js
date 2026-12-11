@@ -4,6 +4,7 @@ const { Pool } = require("pg");
 // and PGPASSWORD from the environment.
 const pool = new Pool({
   connectionTimeoutMillis: 5000,
+  options: `${process.env.PGOPTIONS || ""} -c timezone=Asia/Karachi`,
 });
 
 // Handle errors from idle database connections.
