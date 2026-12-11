@@ -1,6 +1,9 @@
 // Load .env before importing the database or application.
-require("dotenv").config();
+require("dotenv").config({
+  path: require("path").join(__dirname, "..", ".env"),
+});
 
+require("./config/encryption").encryptionKey();
 const app = require("./app");
 const pool = require("./config/db");
 
@@ -13,10 +16,26 @@ async function startServer() {
 
     console.log("PostgreSQL connected successfully");
 
-    const server = app.listen(PORT, () => {
+    const server = require('http').createServer(app);
+    const io = require('./integrations/socket.service').attachSocket(server,app);
+    let stopReminders=()=>{};
+    server.listen(PORT, () => {
       console.log(`Backend running at http://localhost:${PORT}`);
+      if(process.env.REMINDERS_ENABLED==='true') stopReminders=require('./modules/reminders/reminder.service').startReminderScheduler();
     });
 
+    for (const signal of ["SIGINT", "SIGTERM"]) {
+      process.once(signal, () => {
+        stopReminders();
+        io.disconnectSockets(true);
+        io.close();
+        server.close(async () => {
+          await pool.end();
+          process.exit(0);
+        });
+        setTimeout(() => process.exit(1), 10000).unref();
+      });
+    }
     server.on("error", (error) => {
       console.error("Server failed to start:", error.message);
       process.exit(1);

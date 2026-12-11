@@ -1,0 +1,33 @@
+{
+  "description": "Uploaded source snapshots used for integration; source hashes do not imply Git merge ancestry.",
+  "sources": [
+    {
+      "filename": "Dab-Automotive-feature-aniqa-ai-reviews.zip",
+      "sha256": "d260041b7b416cee06d01f54ab086d1a634fb1f9549ff190867b3eed05e006c7"
+    },
+    {
+      "filename": "Dab-Automotive-feature-roman-inventory-ecommerce.zip",
+      "sha256": "c71d51ea41022b011ce051920be01b46a42744eca4425066ef006326def1f47a"
+    },
+    {
+      "filename": "Dab-Automotive-feature-sana-workforce.zip",
+      "sha256": "36daa16e2755d712f62a8e96ea8ae8940d93b2464774571d643614630fdaceb5"
+    },
+    {
+      "filename": "Dab-Automotive-feature-talha-customer-booking.zip",
+      "sha256": "50892345f6ba21e16f8d07de695c7b04afa401a0801b734e8726e5f0082a456f"
+    },
+    {
+      "filename": "Dab-Automotive-insha-account-status.zip",
+      "sha256": "1fafa6526d8a356344c904acafd98fc43d2f85e36a183fe2e868b7fa9cb775c9"
+    },
+    {
+      "filename": "Dab-Automotive-insha-admin-finance.zip",
+      "sha256": "07a328b3dd211dde76f766d951494ead4711a59f855e7091e3f2877a0e9e39eb"
+    },
+    {
+      "filename": "Dab-Automotive-insha-user-roles.zip",
+      "sha256": "82ea02860ee72602bdfa89b71957d29822f2e38a403c15cb576b4f8fd73be1dc"
+    }
+  ]
+}
