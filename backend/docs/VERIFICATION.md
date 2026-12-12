@@ -1,3 +1,13 @@
+# Windows verification follow-up — 12 December 2026
+
+On Node.js 24.11.1, all five groups passed against a fresh disposable local PostgreSQL database. The database was dropped after testing. Syntax passed. Node reported 10 unit, 20 integration, 7 Talha and 12 team tests, including two parent containers. No tests were skipped.
+
+The four additional tests in `test/providers.test.js` use mocks for SMTP rejection and STARTTLS configuration, WhatsApp map links, Llama URL handling and BERT confidence validation. A separate one-off check used mocked HTTP and database responses for Urdu translation, cache reuse and outage handling.
+
+Live delivery, MyMemory, model inference and the running reminder scheduler remain unverified. Booking reminders attempt email first. WhatsApp errors are logged separately and do not prevent a sent status. Confirm receipt on the intended device during an approved live test. Keep voice disabled.
+
+The original results below and `test-results.txt` describe the earlier run.
+
 # Verification — 5 December 2026
 
 Tested in this workspace on Node.js 24 and PostgreSQL 17.12, using an isolated disposable database. The Windows installation procedure is supplied but was not executed on your laptop.

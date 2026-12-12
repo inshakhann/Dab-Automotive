@@ -4,7 +4,7 @@
   "description": "Dab Automotive integrated backend",
   "main": "src/server.js",
   "scripts": {
-    "test": "node --test test/unit.test.js",
+    "test": "node --test test/unit.test.js test/providers.test.js",
     "start": "node src/server.js",
     "dev": "nodemon src/server.js",
     "migrate": "node database/migrate.js",

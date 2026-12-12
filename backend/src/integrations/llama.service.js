@@ -83,7 +83,7 @@ async function generateLlamaResponse({ agentType, message, currentState }) {
     const controller = new AbortController();
     const timeout = setTimeout(() => controller.abort(), 8000);
     try {
-      const res = await fetch(`${LLAMA_API_URL}/api/generate`, {
+      const res = await fetch(`${LLAMA_API_URL.replace(/\/+$/, '')}/api/generate`, {
         method: "POST",
         headers: { "Content-Type": "application/json", ...(apiKey?{Authorization:`Bearer ${apiKey}`}:{}) },
         body: JSON.stringify({

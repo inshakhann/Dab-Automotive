@@ -107,7 +107,7 @@ async function sendBookingWhatsAppReminder(reminder) {
   const workshopAddress =
     process.env.WORKSHOP_ADDRESS || "Contact the workshop for its address";
   const workshopMapUrl =
-    process.env.WORKSHOP_MAP_URL || "https://maps.google.com/?q=33.6626,73.0487";
+    process.env.WORKSHOP_MAP_URL?.trim();
   const workshopHelpline =
     process.env.WORKSHOP_HELPLINE || "Contact the workshop through your booking";
 
@@ -125,7 +125,7 @@ async function sendBookingWhatsAppReminder(reminder) {
     ``,
     `*Workshop Location:*`,
     `${workshopAddress}`,
-    `Google Maps: ${workshopMapUrl}`,
+    ...(workshopMapUrl ? [`Google Maps: ${workshopMapUrl}`] : []),
     ``,
     `*24/7 Helpline:* ${workshopHelpline}`,
     ``,
