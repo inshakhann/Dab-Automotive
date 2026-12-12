@@ -1,10 +1,16 @@
-# Windows verification follow-up — 12 December 2026
+# Integration verification — 13 December 2026
+
+All five automated check groups passed in an isolated PostgreSQL database. Syntax passed and Node reported 51 passes (10 unit/provider, 20 integration, 9 booking/customer and 12 team, including two parent containers), with no failures or skips. The release checks used simulated delivery and sent no further messages.
+
+See the [live verification report](LIVE_VERIFICATION.md) for confirmed Gmail OTP delivery, password reset and login, one scheduled WhatsApp self-chat reminder, translation caching and model inference. Llama failed the answer-quality review on the tested examples. Keep the general assistant and voice calls disabled. Apply migration 018 for per-channel reminder results before starting this version.
+
+## Earlier Windows verification — 12 December 2026
 
 On Node.js 24.11.1, all five groups passed against a fresh disposable local PostgreSQL database. The database was dropped after testing. Syntax passed. Node reported 10 unit, 20 integration, 7 Talha and 12 team tests, including two parent containers. No tests were skipped.
 
 The four additional tests in `test/providers.test.js` use mocks for SMTP rejection and STARTTLS configuration, WhatsApp map links, Llama URL handling and BERT confidence validation. A separate one-off check used mocked HTTP and database responses for Urdu translation, cache reuse and outage handling.
 
-Live delivery, MyMemory, model inference and the running reminder scheduler remain unverified. Booking reminders attempt email first. WhatsApp errors are logged separately and do not prevent a sent status. Confirm receipt on the intended device during an approved live test. Keep voice disabled.
+That earlier run did not include live providers. It predated the fix for booking reminders marked sent after a WhatsApp failure.
 
 The original results below and `test-results.txt` describe the earlier run.
 

@@ -39,6 +39,9 @@ async function getActiveOwners(client) {
 }
 
 async function scanAndAlertOwnerIssues() {
+  if (process.env.OWNER_ALERTS_ENABLED === "false") {
+    return { delayedAlerts: 0, unconfirmedAlerts: 0 };
+  }
   const client = await pool.connect();
 
   try {
@@ -186,11 +189,56 @@ async function scanAndAlertOwnerIssues() {
   }
 }
 
+// A retry must never repeat an accepted send or add a previously disabled channel.
+async function deliverBooking(client, reminder, payload) {
+  const results = { ...reminder.channel_results };
+  async function attempt(channel, enabled, send) {
+    if (results[channel] && results[channel] !== "failed") return;
+    if (!enabled) {
+      results[channel] ??= "disabled";
+      return;
+    }
+    try {
+      results[channel] = await send() ? "accepted" : "failed";
+    } catch {
+      results[channel] = "failed";
+    }
+  }
+  await attempt("email", process.env.BOOKING_EMAIL_ENABLED !== "false", async () => {
+    await sendBookingReminder(payload);
+    return true;
+  });
+  await attempt("whatsapp", process.env.WHATSAPP_ENABLED === "true",
+    async () => (await sendBookingWhatsAppReminder(payload)).sent);
+  await attempt("voice", process.env.VOICE_CALL_ENABLED === "true",
+    async () => (await sendBookingVoiceCallReminder(payload)).called);
+
+  if (!results.in_app) {
+    const hours = reminder.reminder_type === "24_hours" ? 24 : 2;
+    const inserted = await insertInAppNotificationSafe(client, {
+      userId: reminder.user_id,
+      title: "Booking Reminder (" + hours + " hours)",
+      message: "Your " + reminder.package_name + " booking (" + reminder.booking_reference +
+        ") for " + reminder.make + " " + reminder.model + " is coming up in " + hours + " hours.",
+      type: "booking_reminder",
+    });
+    results.in_app = inserted ? "created" : "unavailable";
+  }
+  const failed = Object.values(results).includes("failed");
+  await client.query(
+    "UPDATE reminders SET channel_results=$2, status=$3, retry_count=retry_count+$4, " +
+    "sent_at=CASE WHEN $3::varchar='sent' THEN CURRENT_TIMESTAMP ELSE NULL END WHERE reminder_id=$1",
+    [reminder.reminder_id, results, failed ? "failed" : "sent", failed ? 1 : 0]
+  );
+}
+
 const processDueReminders = async () => {
   if (running) return;
   running = true;
 
   try {
+    // Visit each reminder at most once per scheduler cycle.
+    let lastId = 0;
     while (true) {
       const client = await pool.connect();
 
@@ -198,7 +246,7 @@ const processDueReminders = async () => {
         await client.query("BEGIN");
 
         const result = await client.query(
-          `SELECT r.reminder_id, r.reminder_type, r.retry_count,
+          `SELECT r.reminder_id, r.reminder_type, r.channel_results,
                   b.booking_reference, b.start_time,
                   u.id AS user_id, u.full_name, u.email, u.phone,
                   p.name AS package_name, v.make, v.model
@@ -214,10 +262,11 @@ const processDueReminders = async () => {
                OR (r.status = 'failed' AND r.retry_count < $1)
              )
              AND b.status IN ('pending', 'confirmed')
-           ORDER BY r.scheduled_at
+             AND r.reminder_id > $2
+           ORDER BY r.reminder_id
            LIMIT 1
            FOR UPDATE OF r, b SKIP LOCKED`,
-          [MAX_RETRIES]
+          [MAX_RETRIES, lastId]
         );
 
         if (result.rows.length === 0) {
@@ -235,47 +284,8 @@ const processDueReminders = async () => {
           packageName: reminder.package_name,
         };
 
-        try {
-          await sendBookingReminder(payload);
-
-          try {
-            const waRes = await sendBookingWhatsAppReminder(payload);
-            if (waRes.sent) {
-              console.log(`WhatsApp reminder sent to ${waRes.to}`);
-            }
-          } catch (waErr) {
-            console.warn("WhatsApp reminder skipped/failed:", waErr.message);
-          }
-
-          try {
-            const callRes = await sendBookingVoiceCallReminder(payload);
-            if (callRes.called) {
-              console.log(`AI Voice Call initiated to ${callRes.to} (Call ID: ${callRes.callId})`);
-            }
-          } catch (callErr) {
-            console.warn("AI Voice Call skipped/failed:", callErr.message);
-          }
-
-          const hoursLabel = reminder.reminder_type === "24_hours" ? "24 hours" : "2 hours";
-          await insertInAppNotificationSafe(client, {
-            userId: reminder.user_id,
-            title: `Booking Reminder (${hoursLabel})`,
-            message: `Your ${reminder.package_name} booking (${reminder.booking_reference}) for ${reminder.make} ${reminder.model} is coming up in ${hoursLabel}.`,
-            type: "booking_reminder",
-          });
-
-          await client.query(
-            "UPDATE reminders SET status = 'sent', sent_at = CURRENT_TIMESTAMP WHERE reminder_id = $1",
-            [reminder.reminder_id]
-          );
-        } catch (error) {
-          const nextRetry = (reminder.retry_count || 0) + 1;
-          await client.query(
-            "UPDATE reminders SET status = 'failed', retry_count = $2 WHERE reminder_id = $1",
-            [reminder.reminder_id, nextRetry]
-          );
-          console.error(`Booking reminder failed (attempt ${nextRetry}/${MAX_RETRIES}):`, error.message);
-        }
+        await deliverBooking(client, reminder, payload);
+        lastId = reminder.reminder_id;
 
         await client.query("COMMIT");
       } catch (error) {

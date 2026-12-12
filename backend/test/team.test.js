@@ -150,6 +150,9 @@ test('Combined team workflows',async t=>{
   await t.test('agents honour settings; booking confirmation reserves a real slot; reminders deduplicate',async()=>{
    await api('POST','/api/agents/conversations',customer,{agent_type:'BOOKING'},503);
    await api('PUT','/api/settings',admin,{settings:{'agents.booking.enabled':true,'agents.general.enabled':true}});
+   delete process.env.GENERAL_AI_QUALITY_APPROVED;
+   await api('POST','/api/agents/conversations',customer,{agent_type:'GENERAL'},503);
+   await api('POST','/api/agents/conversations',customer,{},503);
    const conv=await api('POST','/api/agents/conversations',customer,{agent_type:'BOOKING'},201);
    await api('GET',`/api/agents/conversations/${conv.conversation.id}`,stranger,undefined,404);
    const payload={vehicle_id:vehicle.vehicle_id,package_id:pkg.package_id,start_time:new Date(Date.now()+12*86400000).toISOString()};
@@ -171,10 +174,14 @@ test('Combined team workflows',async t=>{
    try{
     await api('PUT','/api/settings',admin,{settings:{'bert.base_url':providerUrl,'llama.base_url':providerUrl}});
     const sentiment=await require('../src/integrations/sentiment.service').analyzeWithBert('Service feedback');assert.equal(sentiment.sentiment_label,'POSITIVE');
+    // Exercise the approved path only against the loopback test provider.
+    process.env.GENERAL_AI_QUALITY_APPROVED='true';
     const c=(await api('POST','/api/agents/conversations',customer,{agent_type:'GENERAL'},201)).conversation;
     const reply=await api('POST',`/api/agents/conversations/${c.id}/messages`,customer,{content:'Explain the services'},201);
     assert.ok(JSON.stringify(reply).includes('Test provider response'));
     await api('POST',`/api/agents/conversations/${c.id}/messages`,stranger,{content:'Not my conversation'},404);
+    delete process.env.GENERAL_AI_QUALITY_APPROVED;
+    await api('POST',`/api/agents/conversations/${c.id}/messages`,customer,{content:'Unavailable'},503);
     const draft=(await api('POST','/api/agents/conversations',customer,{agent_type:'BOOKING'},201)).conversation;
     const before=await db.query('SELECT count(*)::int AS n FROM service_bookings');
     await api('POST',`/api/agents/conversations/${draft.id}/messages`,customer,{content:'Oil service tomorrow Corolla'},201);

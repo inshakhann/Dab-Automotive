@@ -89,7 +89,7 @@ const upsertBookingReminders = async (client, bookingId, startTime) => {
          scheduled_at = EXCLUDED.scheduled_at,
          status = CASE WHEN EXCLUDED.scheduled_at > CURRENT_TIMESTAMP THEN 'pending' ELSE 'cancelled' END,
          sent_at = NULL,
-         retry_count = 0`,
+         retry_count = 0, channel_results = '{}'`,
       [bookingId, reminder.type, scheduledAt]
     );
   }

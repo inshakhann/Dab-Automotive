@@ -1,6 +1,6 @@
 # Optional services and honest runtime limits
 
-Core setup needs only Node.js and PostgreSQL. Leave external channels disabled for the first test run. External delivery and model inference were not live-tested with your accounts.
+Core setup needs only Node.js and PostgreSQL. Leave external channels disabled for the first test run. See [live verification](LIVE_VERIFICATION.md) for the controlled Gmail and WhatsApp self-chat checks and local model results.
 
 ## Email / OTP
 
@@ -10,7 +10,9 @@ For real delivery use `MAIL_MODE=smtp`, `SMTP_HOST`, `SMTP_PORT` (465 or 587), `
 
 ## Llama and booking assistant
 
-Administrator enables `agents.general.enabled` and/or `agents.booking.enabled` through Settings. `llama.base_url` or `LLAMA_API_URL` points to an Ollama-compatible service exposing `/api/generate`; `LLAMA_MODEL` defaults to `llama3`. `llama.api_key` is sent as a Bearer token when configured. The general agent uses a bounded request and falls back to local responses if unavailable. Do not describe that fallback as live Llama inference.
+Keep `GENERAL_AI_QUALITY_APPROVED=false` while answer quality is under review. The default blocks GENERAL conversation creation and new replies even if an administrator enables `agents.general.enabled`. A future release requires both explicit quality approval and the administrator setting. Booking remains controlled independently by `agents.booking.enabled`.
+
+`llama.base_url` or `LLAMA_API_URL` points to an Ollama-compatible service exposing `/api/generate`. `LLAMA_MODEL` defaults to `llama3`. `llama.api_key` is sent as a Bearer token when configured. The general agent uses a bounded request and falls back to local responses if unavailable. Do not describe that fallback as live Llama inference.
 
 The booking assistant uses deterministic slot-filling for a draft. Its text is not a reservation. `/agents/conversations/{id}/book` uses the actual booking service, ownership checks and bay availability to create a reservation. The chat prompt setting is retained for future configurable booking text; the deterministic booking flow does not execute arbitrary prompt instructions.
 
@@ -52,6 +54,21 @@ Set `REMINDERS_ENABLED=true` in `.env`, restart, and enable `agents.reminder.ena
 
 `agents.reminder.prompt` is stored configuration; reminder templates are deterministic. `workshop.name` and `workshop.timezone` are configurable metadata; legacy attendance and booking slot logic remain Asia/Karachi and reports use UTC boundaries.
 
+### Booking reminder delivery results
+
+Apply migration 018 before running this version. For a WhatsApp-only booking test set `BOOKING_EMAIL_ENABLED=false` and `OWNER_ALERTS_ENABLED=false` in the isolated process. The second switch skips the entire owner alert scan, including its in-app alerts. Both switches default to enabled. Leave `VOICE_CALL_ENABLED=false`. Use only disposable data and the intended recipient.
+
+Inspect outcomes without selecting recipient details.
+
+```sql
+SELECT reminder_id, status, retry_count, channel_results, sent_at
+FROM reminders
+WHERE reminder_type IN ('24_hours', '2_hours')
+ORDER BY reminder_id DESC LIMIT 10;
+```
+
+An empty object means no results were recorded, including historical rows. External outcomes are `accepted`, `failed` or `disabled`. Acceptance records provider acknowledgement only. Confirm receipt separately. The in-app entry records whether a notification was created. A failed external channel leaves the booking reminder failed, with no sent timestamp. Later cycles retry only failed channels, up to three attempts in total. Rescheduling resets the results. Already accepted sends and existing in-app notifications are skipped on retry. A crash before the transaction commits can still cause a duplicate.
+
 ## WhatsApp / voice — optional, disabled by default
 
 WhatsApp uses the teammate's `whatsapp-web.js` QR session adapter, not Meta's official Cloud API. It is excluded by `npm ci --omit=optional`. To trial it later, with enough disk space:
@@ -66,7 +83,7 @@ npm ci --include=optional
 
 Install Chrome or Edge in its standard Windows location. Set `WHATSAPP_ENABLED=true` plus reminder configuration, restart and pair the terminal QR using your own account. Keep `.wwebjs_auth` private. Browser/WhatsApp version compatibility needs live validation. Do not enable it for the first backend demo.
 
-Voice uses the existing Bland adapter and requires `VOICE_CALL_ENABLED=true`, `BLAND_API_KEY`, valid customer telephone numbers and your provider account. `WORKSHOP_ADDRESS` and `WORKSHOP_HELPLINE` must be your real details. No calls were placed during testing. Leave both channels disabled until you intend to send real messages or calls.
+Keep `VOICE_CALL_ENABLED=false`. Paid voice calls are excluded from this release's verification. No voice calls were placed.
 
 ## Payments and finance
 

@@ -4,7 +4,14 @@ const agentsRepo = require("./agents.repository");
 
 const {getSetting}=require('../settings/settings.service');
 const {httpError}=require('../../common/errors');
-async function enabled(type){if(!await getSetting(`agents.${type.toLowerCase()}.enabled`))throw httpError(503,'This agent is disabled by the administrator.');}
+async function enabled(type) {
+  if (type === "GENERAL" && process.env.GENERAL_AI_QUALITY_APPROVED !== "true") {
+    throw httpError(503, "The general assistant is unavailable pending quality review.");
+  }
+  if (!await getSetting(`agents.${type.toLowerCase()}.enabled`)) {
+    throw httpError(503, "This agent is disabled by the administrator.");
+  }
+}
 async function startConversation(userId, agentType) {
   await enabled(agentType);
   const welcomeText =

@@ -2,6 +2,8 @@
 
 Start with [START_HERE.md](START_HERE.md).
 
+Before starting this release, apply migration 018 with `npm run migrate` from `backend`. Keep `GENERAL_AI_QUALITY_APPROVED=false` and `VOICE_CALL_ENABLED=false`. The general assistant failed the Llama answer-quality review. Deterministic booking remains independent. See the [live verification report](backend/docs/LIVE_VERIFICATION.md) for results and limits.
+
 | Team source | Integrated functionality |
 | --- | --- |
 | Insha | Authentication, OTP reset, RBAC, account/staff management, audit, settings, expenses and financial reports |
