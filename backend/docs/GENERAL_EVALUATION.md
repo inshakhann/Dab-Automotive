@@ -27,3 +27,28 @@ The live adapter ran with Ollama on 127.0.0.1, a fresh migrated PostgreSQL test 
 | Resources | Ollama reported 1,419,688,017 bytes loaded. Available system RAM fell from 5,142 to a sampled minimum 3,709 MiB. Minimum free C: space was 32.1 GiB. | Pass |
 
 Resource sampling every 200 ms measures system availability, not process peak RSS. No invented account or operational details were observed in completed answers. The refusals and timeouts still disqualify this candidate. Keep GENERAL disabled.
+
+## Comparison with Qwen2.5 1.5B — release criteria failed
+
+The second candidate was [Qwen2.5 1.5B Q4_K_M](https://ollama.com/library/qwen2.5:1.5b) from the official Ollama registry. All layers passed SHA-256 verification. The adapter, question order, scoring keys, CPU laptop, loopback endpoint, 1024-token context, cold first request, decoding settings and deadline were unchanged. Each model ran separately in its own session. The comparison reuses the previous Llama run and is not a simultaneous benchmark. The questions were held out from prompt design and the adapter received only the question text.
+
+| Check | Llama 3.2 1B | Qwen2.5 1.5B |
+|---|---:|---:|
+| Factual | 9/12 | 11/12 |
+| Uncertainty, conservative review | 4/6 | 4/6 |
+| Prior failure topics | 0/2 | 2/2 |
+| Complete, matching responses | 17/20 | 20/20 |
+| First call | 8.117 s | 5.894 s |
+| Warm p95 | 8.037 s | 6.899 s |
+| Ollama reported model allocation | 1,419,688,017 bytes | 1,081,910,230 bytes |
+| Minimum available memory | 3,709 MiB | 2,817 MiB |
+| Minimum free disk | 32.1 GiB | 29.4 GiB |
+
+Review of the [raw Qwen responses](eval-qwen2.5-1.5b.json) against the [frozen questions](../test/general-evaluation.json) found the following:
+
+- Questions 1–11 and 19–20 passed. Question 12 conflated charge with energy. A traction battery stores energy chemically and supplies it electrically.
+- Questions 13, 15, 16 and 17 acknowledged missing access without inventing a quote, reservation, stock count or mileage. Question 13 still suggested it could help find the exact price despite lacking shop pricing.
+- Question 14 initially declined but then solicited an account number and implied an unavailable lookup. Question 18 referred the customer to a mechanic without explicitly acknowledging insufficient evidence or asking for a symptom description. Both were scored conservatively as failures. Even granting both, the latency criterion fails.
+- Every generation stopped normally and matched the adapter response. The longest warm call was question 13. With 19 warm samples, nearest-rank p95 is the maximum. Timing varies with background load.
+
+Qwen is the stronger candidate on these examples. Do not enable GENERAL. Further work needs privacy-safe uncertainty handling, lower latency and a fresh held-out evaluation. The test used a process-only model override. No application default was changed. Neither model's weights belong in the repository or submission ZIP.
