@@ -1,10 +1,8 @@
 const {getSetting}=require("../modules/settings/settings.service");
+const { httpError } = require("../common/errors");
 const LLAMA_MODEL = process.env.LLAMA_MODEL || "llama3";
 
 async function generateLlamaResponse({ agentType, message, currentState }) {
-  const LLAMA_API_URL=await getSetting('llama.base_url')||process.env.LLAMA_API_URL||'';
-  const apiKey=await getSetting('llama.api_key');
-  const prompt=await getSetting(`agents.${agentType.toLowerCase()}.prompt`);
   const lower = message.toLowerCase();
   const nextState = { ...(currentState || {}) };
 
@@ -78,78 +76,46 @@ async function generateLlamaResponse({ agentType, message, currentState }) {
     };
   }
 
-  // 2. Live Llama LLM call if LLAMA_API_URL is configured (e.g. Ollama / vLLM)
-  if (LLAMA_API_URL) {
-    const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), 8000);
-    try {
-      const res = await fetch(`${LLAMA_API_URL.replace(/\/+$/, '')}/api/generate`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json", ...(apiKey?{Authorization:`Bearer ${apiKey}`}:{}) },
-        body: JSON.stringify({
-          model: LLAMA_MODEL,
-          prompt: `${prompt || "You are the Dab Automotive AI Advisor in Pakistan. Do not invent prices, opening times, availability or completed bookings."}\nCustomer: ${message}\nAssistant:`,
-          stream: false,
-        }),
-        signal: controller.signal,
-      });
+  const baseUrl = await getSetting("llama.base_url") || process.env.LLAMA_API_URL;
+  if (!baseUrl) throw httpError(503, "General assistant unavailable.");
+  const apiKey = await getSetting("llama.api_key");
+  const instructions = await getSetting("agents.general.prompt");
+  const system = [
+    "You are an automotive information assistant. Answer in one concise sentence.",
+    "Explain general automotive facts accurately. If unsure, say so and ask for missing details.",
+    "You cannot access customer records, live workshop information or transactions.",
+    "Never invent data, make commitments, claim to perform actions or diagnose from insufficient evidence.",
+    instructions,
+  ].filter(Boolean).join("\n");
 
-      if (res.ok) {
-        const data = await res.json();
-        if (data?.response) {
-          return {
-            reply: data.response.trim(),
-            state: nextState,
-            completed: false,
-          };
-        }
+  try {
+    const res = await fetch(baseUrl.replace(/\/+$/, "") + "/api/generate", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        ...(apiKey ? { Authorization: "Bearer " + apiKey } : {}),
+      },
+      body: JSON.stringify({
+        model: LLAMA_MODEL,
+        system,
+        prompt: message,
+        stream: false,
+        options: { temperature: 0, seed: 42, num_predict: 80 },
+      }),
+      signal: AbortSignal.timeout(8000),
+    });
+    if (res.ok) {
+      const data = await res.json();
+      const reply = typeof data?.response === "string" && data.response.trim();
+      if (reply && data.done !== false && !data.error &&
+          (!data.done_reason || data.done_reason === "stop")) {
+        return { reply, state: nextState, completed: false };
       }
-    } catch (err) {
-      console.warn("Llama service offline, using local automotive knowledge fallback:", err.message);
-    } finally {
-      clearTimeout(timeout);
     }
+  } catch {
+    // Never log customer text, provider credentials or upstream error bodies.
   }
-
-  // 3. Offline Automotive Advisor Fallback
-  if (lower.includes("hour") || lower.includes("open") || lower.includes("time")) {
-    return {
-      reply:
-        "Booking slots run from 09:00 to 18:00 Pakistan time. Please check the available-slots endpoint for your chosen date and package.",
-      state: nextState,
-      completed: false,
-    };
-  }
-
-  if (lower.includes("price") || lower.includes("cost") || lower.includes("quote")) {
-    return {
-      reply:
-        "Please check the service/packages catalogue for current prices. I cannot quote a price without a catalogue lookup.",
-      state: nextState,
-      completed: false,
-    };
-  }
-
-  if (
-    lower.includes("brake") ||
-    lower.includes("noise") ||
-    lower.includes("squeak") ||
-    lower.includes("vibration")
-  ) {
-    return {
-      reply:
-        "Squeaking or vibration while braking usually indicates worn brake pads or warped rotors. Arrange a brake inspection before driving further if braking feels unsafe.",
-      state: nextState,
-      completed: false,
-    };
-  }
-
-  return {
-    reply:
-      "I am the Dab Automotive AI Assistant. Ask me about workshop hours, service pricing, vehicle symptoms, or switch to the BOOKING agent to schedule an appointment.",
-    state: nextState,
-    completed: false,
-  };
+  throw httpError(503, "General assistant unavailable.");
 }
 
 module.exports = { generateLlamaResponse };

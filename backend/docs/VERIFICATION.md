@@ -1,6 +1,10 @@
 # Integration verification — 13 December 2026
 
-All five automated check groups passed in an isolated PostgreSQL database. Syntax passed and Node reported 51 passes (10 unit/provider, 20 integration, 9 booking/customer and 12 team, including two parent containers), with no failures or skips. The release checks used simulated delivery and sent no further messages.
+All five automated check groups passed in an isolated PostgreSQL database. Syntax passed and Node reported 53 passes (12 unit/provider, 20 integration, 9 booking/customer and 12 team, including two parent containers), with no failures or skips. The release checks used simulated delivery and sent no further messages.
+
+The development backup was restored to a separate PostgreSQL 19 database and compared across 48 public tables. Migration 018 was rehearsed there before applying it to development. Existing data matched after excluding the new column and migration metadata. The rerun applied zero files. Health and Swagger both returned HTTP 200 in a loopback startup probe with scheduling disabled.
+
+The [new GENERAL evaluation](GENERAL_EVALUATION.md) failed its factual, uncertainty, regression and latency checks. The release keeps GENERAL and paid voice disabled. The earlier live Gmail, WhatsApp, translation and sentiment evidence was reused. No additional live messages were sent.
 
 See the [live verification report](LIVE_VERIFICATION.md) for confirmed Gmail OTP delivery, password reset and login, one scheduled WhatsApp self-chat reminder, translation caching and model inference. Llama failed the answer-quality review on the tested examples. Keep the general assistant and voice calls disabled. Apply migration 018 for per-channel reminder results before starting this version.
 

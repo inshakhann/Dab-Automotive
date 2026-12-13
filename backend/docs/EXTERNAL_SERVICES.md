@@ -12,7 +12,7 @@ For real delivery use `MAIL_MODE=smtp`, `SMTP_HOST`, `SMTP_PORT` (465 or 587), `
 
 Keep `GENERAL_AI_QUALITY_APPROVED=false` while answer quality is under review. The default blocks GENERAL conversation creation and new replies even if an administrator enables `agents.general.enabled`. A future release requires both explicit quality approval and the administrator setting. Booking remains controlled independently by `agents.booking.enabled`.
 
-`llama.base_url` or `LLAMA_API_URL` points to an Ollama-compatible service exposing `/api/generate`. `LLAMA_MODEL` defaults to `llama3`. `llama.api_key` is sent as a Bearer token when configured. The general agent uses a bounded request and falls back to local responses if unavailable. Do not describe that fallback as live Llama inference.
+`llama.base_url` or `LLAMA_API_URL` points to an Ollama-compatible service exposing `/api/generate`. `LLAMA_MODEL` defaults to `llama3`. `llama.api_key` is sent as a Bearer token when configured. GENERAL separates instructions from customer input and has an eight-second deadline. Missing, unavailable, empty or truncated generations return HTTP 503. The adapter no longer substitutes canned advice. See the [acceptance evaluation](GENERAL_EVALUATION.md) before considering any change to the release gate.
 
 The booking assistant uses deterministic slot-filling for a draft. Its text is not a reservation. `/agents/conversations/{id}/book` uses the actual booking service, ownership checks and bay availability to create a reservation. The chat prompt setting is retained for future configurable booking text; the deterministic booking flow does not execute arbitrary prompt instructions.
 

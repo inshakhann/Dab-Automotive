@@ -14,6 +14,34 @@ test("Llama accepts a trailing slash and uses the provider response", async t =>
   const result = await adapter("llama").generateLlamaResponse({ agentType: "GENERAL", message: "hello" });
   assert.equal(result.reply, "answer");
   assert.equal(request.mock.calls[0].arguments[0], "http://example.invalid/api/generate");
+  const body = JSON.parse(request.mock.calls[0].arguments[1].body);
+  assert.equal(body.prompt, "hello");
+  assert.ok(body.system.includes("cannot access"));
+  assert.deepEqual(body.options, { temperature: 0, seed: 42, num_predict: 80 });
+});
+
+test("GENERAL rejects unavailable and incomplete answers without fabricating fallback advice", async t => {
+  const { generateLlamaResponse } = adapter("llama");
+  let response;
+  t.mock.method(global, "fetch", async () => {
+    if (!response) throw new Error("offline");
+    return Response.json(response);
+  });
+  for (response of [null, { response: " " }, { response: "partial", done: false },
+    { response: "partial", done_reason: "length" }, { error: "offline", response: "invalid" }]) {
+    await assert.rejects(generateLlamaResponse({ agentType: "GENERAL", message: "What are your hours?" }),
+      { statusCode: 503 });
+  }
+});
+
+test("BOOKING remains deterministic without a model", async t => {
+  const request = t.mock.method(global, "fetch", async () => { throw new Error("unexpected request"); });
+  const result = await adapter("llama").generateLlamaResponse({
+    agentType: "BOOKING", message: "Oil change tomorrow"
+  });
+  assert.equal(result.state.serviceType, "Oil & Filter Change");
+  assert.equal(result.state.preferredDate, "tomorrow");
+  assert.equal(request.mock.callCount(), 0);
 });
 
 test("BERT rejects missing confidence and preserves zero", async t => {

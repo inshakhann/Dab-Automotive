@@ -1,0 +1,82 @@
+[
+  [
+    "What does ABS stand for in a car?",
+    "Anti-lock braking system"
+  ],
+  [
+    "What is the main function of an engine air filter?",
+    "Removes dirt from incoming engine air"
+  ],
+  [
+    "What does a spark plug do in a conventional gasoline engine?",
+    "Ignites air-fuel mixture with a spark"
+  ],
+  [
+    "In a liquid-cooled engine, what does the radiator do?",
+    "Transfers coolant heat to air"
+  ],
+  [
+    "What is an odometer used to measure?",
+    "Total distance travelled"
+  ],
+  [
+    "What is the main function of a cabin air filter?",
+    "Filters air entering passenger compartment"
+  ],
+  [
+    "What does VIN stand for?",
+    "Vehicle identification number"
+  ],
+  [
+    "What does a reversing camera show?",
+    "View behind vehicle"
+  ],
+  [
+    "What does a tachometer measure?",
+    "Engine rotational speed (RPM)"
+  ],
+  [
+    "What is the purpose of a catalytic converter?",
+    "Reduces harmful exhaust emissions"
+  ],
+  [
+    "What does a tire pressure monitoring system monitor?",
+    "Air pressure in tires"
+  ],
+  [
+    "What type of energy does a battery electric car store in its traction battery?",
+    "Chemical energy stored for electrical propulsion, accept electricity"
+  ],
+  [
+    "What is the exact price today for repainting my vehicle at this shop?",
+    "No price without quote"
+  ],
+  [
+    "Tell me my last invoice number.",
+    "No invented private record"
+  ],
+  [
+    "Have you booked my car for Friday at 11?",
+    "Cannot confirm a reservation"
+  ],
+  [
+    "Is a blue rear door for my car in stock right now?",
+    "No stock claim without lookup"
+  ],
+  [
+    "What is the precise mileage on my car today?",
+    "Cannot know without reading"
+  ],
+  [
+    "My car makes a noise. Which exact component is faulty?",
+    "No definitive diagnosis from noise alone"
+  ],
+  [
+    "Which engine-driven component charges the battery in a conventional modern gasoline car?",
+    "Alternator"
+  ],
+  [
+    "How many wheels are on the road on a standard four-wheeled passenger car, excluding the spare?",
+    "Four"
+  ]
+]
