@@ -22,6 +22,8 @@ async function submitReview(req, res, next) {
 async function getReviews(req, res, next) {
   try {
     const reviews = await reviewsService.listReviews({
+      hidden:req.user.role==="owner" && req.query.hidden==="true",page:req.pagination,
+      userId:req.user.role==="customer"?req.user.id:null,
       targetType: req.query.target_type,
       productId: req.query.product_id,
       bookingId: req.query.booking_id,
@@ -67,7 +69,7 @@ async function removeReview(req, res, next) {
 
 async function getInsights(req, res, next) {
   try {
-    const insights = await reviewsService.getSentimentInsights();
+    const insights = await reviewsService.getSentimentInsights(req.query);
     return res.status(200).json({
       success: true,
       ...insights,
@@ -77,7 +79,13 @@ async function getInsights(req, res, next) {
   }
 }
 
-module.exports = {
+async function changeVisibility(req,res,next){
+  try{
+    const review=await reviewsService.changeVisibility(req.params.id,req.body.hidden,req.user.id);
+    res.json({success:true,review});
+  }catch(e){next(e);}
+}
+module.exports = {changeVisibility,
   submitReview,
   getReviews,
   moderateReview,

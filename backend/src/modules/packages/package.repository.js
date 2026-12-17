@@ -1,18 +1,14 @@
 const pool = require("../../config/db");
 
-const findAll = async () => {
+const findAll = async ({limit=100,offset=0}={}) => {
   const result = await pool.query(`
     SELECT p.*,
-      COALESCE(
-        JSON_AGG(JSON_BUILD_OBJECT('service_id', s.service_id, 'name', s.name))
-        FILTER (WHERE s.service_id IS NOT NULL), '[]'
-      ) AS services
-    FROM service_packages p
-    LEFT JOIN package_services ps ON p.package_id = ps.package_id
-    LEFT JOIN services s ON ps.service_id = s.service_id
-    GROUP BY p.package_id
+      COALESCE((SELECT json_agg(json_build_object('service_id',s.service_id,'name',s.name) ORDER BY s.service_id)
+        FROM package_services ps JOIN services s ON s.service_id=ps.service_id
+        WHERE ps.package_id=p.package_id),'[]') AS services
+    FROM (SELECT * FROM service_packages WHERE is_active ORDER BY package_id LIMIT $1 OFFSET $2) p
     ORDER BY p.package_id
-  `);
+  `,[limit,offset]);
   return result.rows;
 };
 
@@ -26,7 +22,7 @@ const findById = async (id) => {
     FROM service_packages p
     LEFT JOIN package_services ps ON p.package_id = ps.package_id
     LEFT JOIN services s ON ps.service_id = s.service_id
-    WHERE p.package_id = $1
+    WHERE p.package_id = $1 AND p.is_active
     GROUP BY p.package_id
   `, [id]);
   return result.rows[0] || null;

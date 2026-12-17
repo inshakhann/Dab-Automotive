@@ -2,8 +2,8 @@ const crypto = require("crypto");
 const {httpError}=require("../../common/errors");
 const bookingRepo = require("./booking.repository");
 
-const getAllBookings = (customerId) => bookingRepo.findAllByCustomer(customerId);
-const getBookingById = (id, customerId) => bookingRepo.findByIdAndCustomer(id, customerId);
+const getAllBookings = (customerId,page) => bookingRepo.findAllByCustomer(customerId,page);
+const getBookingById = (id, customerId, client) => bookingRepo.findByIdAndCustomer(id, customerId, client);
 
 const createBooking = async (customerId, vehicleId, packageId, startTime, externalClient=null) => {
   const client = externalClient || await bookingRepo.getClient();

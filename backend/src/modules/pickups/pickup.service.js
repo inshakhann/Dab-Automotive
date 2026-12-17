@@ -33,6 +33,11 @@ const estimatePickupFee = (latitude, longitude) => {
   }
 
   const { workshopLatitude, workshopLongitude, feePerKm } = getWorkshopConfig();
+  if(process.env.GOOGLE_MAPS_ENABLED==='true'){
+    return require('../../integrations/google').route(latitude,longitude,workshopLatitude,workshopLongitude)
+      .then(({distance,address})=>({address,distance_km:distance,pickup_fee:Number((distance*feePerKm).toFixed(2)),
+        rate_per_km:feePerKm,currency:'PKR',distance_method:'google_drive'}));
+  }
   const distance = calculateDistanceKm(latitude, longitude, workshopLatitude, workshopLongitude);
   const fee = Number((distance * feePerKm).toFixed(2));
 
@@ -50,7 +55,7 @@ const createPickupRequest = async (customerId, bookingId, address, latitude, lon
     throw new Error("Pickup address is required");
   }
 
-  const { distance_km, pickup_fee } = estimatePickupFee(latitude, longitude);
+
   const booking = await pickupRepo.findBookingForCustomer(bookingId, customerId);
 
   if (!booking) {
@@ -61,7 +66,10 @@ const createPickupRequest = async (customerId, bookingId, address, latitude, lon
     throw new Error("Pickup is not available for this booking");
   }
 
+  const {distance_km,pickup_fee,distance_method,address:pin}=await estimatePickupFee(latitude,longitude);
+  if(pin && address.trim()!==pin)throw require('../../common/errors').httpError(409,'Review the current pin address first.');
   return pickupRepo.insertPickupRequest({
+    method:distance_method,
     bookingId,
     customerId,
     address: address.trim(),

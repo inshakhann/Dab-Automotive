@@ -35,6 +35,30 @@ test('Combined team workflows',async t=>{
    vehicle=(await api('POST','/api/vehicles',customer,{make:'Toyota',model:'Corolla',year:2022,plate_no:'TEST-1'},201)).data;
    vehicle2=(await api('POST','/api/vehicles',stranger,{make:'Honda',model:'City',year:2022,plate_no:'TEST-2'},201)).data;
   });
+  await t.test('role boundaries, visitor restrictions and disabled ADB',async()=>{
+   process.env.VOICE_CALL_ENABLED='false';
+   const voice=require('../dab-adb-voice-agent/server');
+   const local=voice.listen(0,'127.0.0.1');
+   try{
+     await require('node:events').once(local,'listening');
+     const root='http://127.0.0.1:'+local.address().port;
+     assert.equal((await fetch(root+'/health')).status,200);
+     assert.equal((await fetch(root+'/api/calls/bookings')).status,503);
+   }finally{local.close();}
+   await api('GET','/api/inventory/requisitions',admin,undefined,403);
+   await api('POST','/api/packages',admin,{},403);
+   await api('GET','/api/dashboard/inventory',owner,undefined,403);
+   await api('GET','/api/reviews/insights',manager);
+   await api('PUT','/api/reviews/1/flag',customer,{reason:'Test'},403);
+   await api('GET','/api/audit-logs',owner,undefined,403);
+   const temp=(await api('POST','/api/packages',owner,{name:'Extra package',price:123,duration:50,serviceIds:[service.service_id]},201)).data;
+   await api('PUT','/api/packages/'+temp.package_id,owner,{name:'Updated',price:222,duration:50,serviceIds:[service.service_id]});
+   await api('DELETE','/api/packages/'+temp.package_id,owner);
+   assert.ok(!(await api('GET','/api/packages')).data.some(p=>p.package_id===temp.package_id));
+   await api('GET','/api/agents/conversations',mechanic,undefined,403);
+   await api('GET','/api/vehicles',manager,undefined,403);
+   await api('GET','/api/store/cart',null,undefined,401);
+  });
   const future=new Date(Date.now()+7*86400000).toISOString();
   await t.test('concurrent bookings cannot occupy the same bay; reminders and ownership work',async()=>{
    const cid=(await db.query('SELECT customer_id FROM customers WHERE user_id=$1',[customer.id])).rows[0].customer_id;
@@ -59,9 +83,23 @@ test('Combined team workflows',async t=>{
    job=(await api('POST','/api/jobs/create',owner,{booking_id:booking.booking_id,vehicle_id:vehicle.vehicle_id,complaint_details:'Oil service'},201)).data;
    await api('PUT',`/api/jobs/${job.id}/assign`,owner,{workerId:worker.id,bayId:bay.bay_id});
    await api('GET',`/api/jobs/${job.id}`,stranger,undefined,403);await api('GET',`/api/jobs/${job.id}`,otherMechanic,undefined,403);
-   await api('GET',`/api/jobs/${job.id}`,customer);
+   await api('GET','/api/jobs/assigned/'+(worker.id+1),mechanic,undefined,403);
+   await api('GET','/api/jobs/dashboard/mechanic/'+(worker.id+1),mechanic,undefined,403);
+   const current=await api('GET','/api/jobs/'+job.id,customer);
+   assert.equal(current.data.progress_stage,'Received');
+   const options=(await api('GET','/api/jobs/'+job.id+'/availability',owner)).data;
+   assert.ok(options.mechanics.some(w=>w.id===worker.id&&w.available));
+   assert.ok(options.bays.some(b=>b.bay_id===bay.bay_id&&b.available));
+   await api('PUT','/api/jobs/'+job.id+'/assign',owner,{workerId:worker.id,bayId:bay.bay_id});
+   assert.equal((await db.query("SELECT id FROM notifications WHERE type='JOB_ASSIGNED' AND user_id=$1",[mechanic.id])).rowCount,1);
+   assert.match(JSON.stringify(await api('GET','/api/jobs/assigned',mechanic)),/TEST-1/);
+   assert.equal((await api('GET','/api/dashboard/mechanic',mechanic)).data.activeJobs.length,0);
+   assert.match(JSON.stringify(await api('GET','/api/dashboard/user',customer)),/Received/);
+   await api('GET','/api/dashboard/user',mechanic,undefined,403);
+   await api('POST','/api/jobs/create',admin,{},403);
+   await api('GET','/api/bookings/assigned',mechanic);
    await api('PATCH',`/api/bookings/${booking.booking_id}`,customer,{startTime:new Date(Date.now()+8*86400000).toISOString()},400);
-   await api('POST',`/api/jobs/${job.id}/inspection`,mechanic,{checklist_data:{oil:'replace'},faults_found:'Oil overdue'},201);
+   await api('POST',`/api/jobs/${job.id}/inspection`,mechanic,{checklist_data:{oil:'replace'},faults_found:'Oil overdue',mechanic_notes:'Test inspection note'},201);
    await api('POST','/api/invoices/create',owner,{job_card_id:job.id,labour_cost:'0.00'},409);
    const badForm=new FormData();badForm.append('photo',new Blob(['not a real image'],{type:'image/png'}),'fake.png');
    assert.equal((await fetch(base+`/api/jobs/${job.id}/photos`,{method:'POST',headers:{Authorization:`Bearer ${mechanic.token}`},body:badForm})).status,400);
@@ -90,6 +128,12 @@ test('Combined team workflows',async t=>{
    const sock=connect(base,{auth:{token:customer.token},transports:['websocket']});clients.push(sock);
    await new Promise((resolve,reject)=>{sock.once('connect',resolve);sock.once('connect_error',reject);});
    assert.equal((await sock.emitWithAck('join_job',job.id)).success,true);
+   const refresh=new Promise((resolve,reject)=>{
+    const timer=setTimeout(()=>reject(Error('Missing progress update')),3000);
+    sock.once('progress_updated',e=>{clearTimeout(timer);resolve(e);});
+   });
+   await api('POST','/api/jobs/'+job.id+'/inspection',mechanic,{checklist_data:{oil:'replace'},mechanic_notes:'Test inspection note'},201);
+   assert.equal((await refresh).change,'inspection');
    const bad=connect(base,{auth:{token:stranger.token},transports:['websocket']});clients.push(bad);await new Promise((resolve,reject)=>{bad.once('connect',resolve);bad.once('connect_error',reject);});assert.equal((await bad.emitWithAck('join_job',job.id)).success,false);
    await api('PUT',`/api/jobs/${job.id}/status`,mechanic,{newStatus:'Completed'},409);
    const revoked=connect(base,{auth:{token:customer.token},transports:['websocket']});clients.push(revoked);
@@ -103,35 +147,54 @@ test('Combined team workflows',async t=>{
    await new Promise((resolve,reject)=>{fresh.once('connect',resolve);fresh.once('connect_error',reject);});
    assert.equal((await fresh.emitWithAck('join_job',job.id)).success,true);
    const event=new Promise(r=>fresh.once('status_updated',r));
-   await api('PUT',`/api/jobs/${job.id}/status`,mechanic,{newStatus:'Inspection'});assert.equal((await event).newStatus,'Inspection');
+   await api('PUT',`/api/jobs/${job.id}/status`,mechanic,{newStatus:'Inspection'});assert.equal((await event).newStatus,'Inspection');assert.equal((await event).progress_stage,'Inspection');
    for(const state of ['In-Repair','Quality-Check'])await api('PUT',`/api/jobs/${job.id}/status`,mechanic,{newStatus:state});
    await api('PUT',`/api/jobs/${job.id}/status`,mechanic,{newStatus:'Completed',labour_cost:'0.00'},403);
    const complete=await api('PUT',`/api/jobs/${job.id}/status`,mechanic,{newStatus:'Completed'});invoice=complete.data.invoice;assert.equal(invoice.total_amount,'130.00');
    await api('GET',`/api/invoices/${invoice.id}`,stranger,undefined,403);await api('GET',`/api/invoices/${invoice.id}/pdf`,stranger,undefined,403);
    const pdf=await fetch(base+`/api/invoices/${invoice.id}/pdf`,{headers:{Authorization:`Bearer ${customer.token}`}});assert.equal(pdf.status,200);assert.ok(Buffer.from(await pdf.arrayBuffer()).subarray(0,4).equals(Buffer.from('%PDF')));
-   await api('POST',`/api/invoices/${invoice.id}/payments`,owner,{amount_paid:'0.001'},400);
+   for(const u of [manager,admin,customer,mechanic])await api('POST','/api/invoices/'+invoice.id+'/payments',u,{amount_paid:'130.00'},403);
+   await api('POST','/api/invoices/'+invoice.id+'/payments',owner,{amount_paid:'0.001'},400);
    await api('POST',`/api/invoices/${invoice.id}/payments`,owner,{amount_paid:'131.00'},400);
    await api('POST',`/api/invoices/${invoice.id}/payments`,owner,{amount_paid:'130.00'},201);
    const history=await api('GET',`/api/vehicles/${vehicle.vehicle_id}/history`,customer);assert.ok(JSON.stringify(history).includes('Completed'));
+   const item=history.data.records[0];
+   assert.equal(item.mechanic_notes,'Test inspection note');assert.equal(item.mileage,0);assert.equal(item.parts.length,1);
+   assert.equal((await api('GET','/api/jobs/'+job.id+'/progress',customer)).data.progress_stage,'Ready');
+   await api('GET','/api/vehicles/'+vehicle.vehicle_id+'/history',admin);
   });
   await t.test('product catalogue, compatibility and concurrent checkout prevent overselling',async()=>{
    category=(await api('POST','/api/store/categories',manager,{name:'Filters',slug:'filters'},201)).data;
    product=(await api('POST','/api/store/products',manager,{category_id:category.id,part_id:part.id,sku:'PRODUCT-1',name:'Filter product',slug:'filter-product',price:'50.00',compatibility:[{make:'Toyota',model:'Corolla',year_from:2020,year_to:2024}]},201)).data;
    assert.equal((await api('GET','/api/store/products?make=Toyota&model=Corolla&year=2022')).data.length,1);assert.equal((await api('GET','/api/store/products?make=Honda')).data.length,0);
+   const filter='/api/store/products?vehicle_id='+vehicle.vehicle_id;
+   assert.equal((await api('GET',filter+'&min_price=50&max_price=50',customer)).data.length,1);
+   assert.equal((await api('GET',filter+'&max_price=49',customer)).data.length,0);
+   await api('GET',filter,stranger,undefined,404);
+   await api('GET',filter,null,undefined,401);
+   await api('POST','/api/inventory/parts',owner,{},403);
+   await api('PUT','/api/store/cart/items/'+product.id,customer,{quantity:2},409);
    for(const u of [customer,stranger])await api('PUT',`/api/store/cart/items/${product.id}`,u,{quantity:1});
    const checkout=u=>fetch(base+'/api/store/checkout',{method:'POST',headers:{Authorization:`Bearer ${u.token}`,'Content-Type':'application/json'},body:JSON.stringify({delivery_address:'Test street Islamabad',payment_method:'COD',idempotency_key:'concurrency-'+u.id})});
    const results=await Promise.all([checkout(customer),checkout(stranger)]);assert.deepEqual(results.map(r=>r.status).sort(),[201,409]);
    const win=results[0].status===201?customer:stranger;const lose=win===customer?stranger:customer;
    order=(await results[win===customer?0:1].json()).data;order.user=win;order.other=lose;
    const retry=(await api('POST','/api/store/checkout',win,{delivery_address:'Test street Islamabad',payment_method:'COD',idempotency_key:'concurrency-'+win.id},201)).data;assert.equal(retry.id,order.id);
-   await api('GET',`/api/store/orders/${order.id}`,lose,undefined,403);
+   await api('GET','/api/store/orders/'+order.id,lose,undefined,403);
+   await api('PUT','/api/store/orders/'+order.id+'/status',lose,{status:'Cancelled'},403);
+   for(const u of [customer,admin,mechanic])await api('POST','/api/store/orders/'+order.id+'/payments',u,{kind:'Payment'},403);
    const inv=(await db.query('SELECT * FROM inventory WHERE part_id=$1',[part.id])).rows[0];assert.equal(inv.web_qty,0);assert.equal(inv.reserved_qty,1);
   });
   await t.test('order state transitions, payment and delivery feed reporting',async()=>{
    await api('PUT',`/api/store/orders/${order.id}/status`,order.user,{status:'Packed'},403);
    await api('PUT',`/api/store/orders/${order.id}/status`,manager,{status:'Delivered'},409);
+   await api('POST','/api/store/orders/'+order.id+'/payments',owner,{kind:'Payment'},403);
+   await db.query('UPDATE inventory SET reserved_qty=0 WHERE part_id=$1',[part.id]);
+   await api('PUT','/api/store/orders/'+order.id+'/status',manager,{status:'Packed'},409);
+   await db.query('UPDATE inventory SET reserved_qty=1 WHERE part_id=$1',[part.id]);
    for(const status of ['Packed','Dispatched','Delivered'])await api('PUT',`/api/store/orders/${order.id}/status`,manager,{status});
-   await api('POST',`/api/store/orders/${order.id}/payments`,manager,{kind:'Payment'},201);
+   await api('PUT','/api/store/orders/'+order.id+'/status',order.user,{status:'Cancelled'},403);
+   await api('POST','/api/store/orders/'+order.id+'/payments',manager,{kind:'Payment'},201);
    await api('POST',`/api/store/orders/${order.id}/payments`,manager,{kind:'Payment'},409);
    assert.equal((await db.query('SELECT reserved_qty FROM inventory WHERE part_id=$1',[part.id])).rows[0].reserved_qty,0);
    const day=new Date().toISOString().slice(0,10);
@@ -144,20 +207,86 @@ test('Combined team workflows',async t=>{
    await api('POST','/api/reviews',stranger,{target_type:'SERVICE',booking_id:booking.booking_id,rating:5,comment:'Good service'},403);
    await api('POST','/api/reviews',customer,{target_type:'SERVICE',booking_id:booking.booking_id,rating:5,comment:'Duplicate'},409);
    await api('POST','/api/reviews',order.user,{target_type:'PRODUCT',product_id:product.id,rating:4,comment:'Good filter'},201);
-   await api('PATCH',`/api/reviews/${review.id}/flag`,admin,{reason:'Moderation test'});
-   assert.ok(!(await api('GET','/api/reviews')).reviews.some(r=>r.id===review.id));
+   await api('PATCH',`/api/reviews/${review.id}/flag`,admin,{reason:'Moderation test'},403);
+   const path='/api/reviews/'+review.id;
+   const flagged=await api('PUT',path+'/flag',manager,{reason:'Moderation test'});
+   assert.equal(flagged.review.is_flagged,true);
+   assert.equal(flagged.review.is_hidden,false);
+   assert.ok((await api('GET','/api/reviews',customer)).reviews.some(r=>r.id===review.id));
+   assert.ok(!(await api('GET','/api/reviews',stranger)).reviews.some(r=>r.id===review.id));
+   for(const u of [customer,manager,admin,mechanic])for(const hidden of [true,false])
+    await api('PUT',path+'/visibility',u,{hidden},403);
+   await api('PUT',path+'/visibility',owner,{hidden:true});
+   assert.ok((await api('GET','/api/reviews?hidden=true',owner)).reviews.some(r=>r.id===review.id));
+   assert.ok(!(await api('GET','/api/reviews',manager)).reviews.some(r=>r.id===review.id));
+   assert.equal((await api('PUT',path+'/visibility',owner,{hidden:false})).review.is_hidden,false);
+   assert.ok((await api('GET','/api/reviews',customer)).reviews.some(r=>r.id===review.id));
   });
-  await t.test('agents honour settings; booking confirmation reserves a real slot; reminders deduplicate',async()=>{
+  await t.test('agents honour settings; booking confirmation reserves a real slot; reminders deduplicate',async t=>{
    await api('POST','/api/agents/conversations',customer,{agent_type:'BOOKING'},503);
    await api('PUT','/api/settings',admin,{settings:{'agents.booking.enabled':true,'agents.general.enabled':true}});
    delete process.env.GENERAL_AI_QUALITY_APPROVED;
-   await api('POST','/api/agents/conversations',customer,{agent_type:'GENERAL'},503);
-   await api('POST','/api/agents/conversations',customer,{},503);
+   await api('POST','/api/agents/conversations',customer,{agent_type:'GENERAL'},201);
+   await api('POST','/api/agents/conversations',customer,{},201);
    const conv=await api('POST','/api/agents/conversations',customer,{agent_type:'BOOKING'},201);
    await api('GET',`/api/agents/conversations/${conv.conversation.id}`,stranger,undefined,404);
    const payload={vehicle_id:vehicle.vehicle_id,package_id:pkg.package_id,start_time:new Date(Date.now()+12*86400000).toISOString()};
+   const path='/api/agents/conversations/'+conv.conversation.id;
+   await api('POST',path+'/book',customer,{confirmed:true,confirmation_id:crypto.randomUUID()},409);
+   await api('POST',path+'/messages',customer,{content:'My Corolla needs Service package'},201);
+   const page=await api('GET',path+'?limit=1&offset=1',customer);
+   assert.equal(page.messages.length,1);
+   assert.equal(page.messages[0].sender,'USER');
+   const summary=await api('POST',path+'/messages',customer,{content:'At workshop '+payload.start_time},201);
+   assert.match(summary.agentMessage.content,/TEST-1.*Service package.*workshop/);
+   Object.assign(payload,{confirmation_id:summary.conversation.state.confirmation_id,confirmed:true});
+   await api('POST',path+'/book',customer,{...payload,vehicle_id:vehicle2.vehicle_id},409);
    const booked=(await api('POST',`/api/agents/conversations/${conv.conversation.id}/book`,customer,payload,201)).booking;
    const again=(await api('POST',`/api/agents/conversations/${conv.conversation.id}/book`,customer,payload,201)).booking;assert.equal(again.booking_id,booked.booking_id);
+   const general='/api/agents/general/message';
+   await api('POST',general,stranger,{content:'Booking status '+booking.booking_id},404);
+   await api('POST',general,manager,{content:'Packages'},403);
+   await api('GET','/api/store/products',mechanic,undefined,403);
+   const natural=await api('POST','/api/agents/booking/message',customer,{content:'Please book Service package for TEST-1 tomorrow at 2 pm at the workshop'},201);
+   assert.ok(natural.conversation.state.confirmation_id);
+   const stale=natural.conversation.state.confirmation_id;
+   await api('POST','/api/agents/booking/message',customer,{conversation_id:natural.conversation.id,content:'pickup'},201);
+   await api('POST','/api/agents/conversations/'+natural.conversation.id+'/book',customer,{confirmed:true,confirmation_id:stale},409);
+   assert.equal((await api('GET','/api/reviews/insights?product_id='+product.id,manager)).summary.total_reviews,1);
+   assert.match((await api('POST',general,null,{content:'List packages'})).reply,/100.00/);
+   await api('POST',general,null,{content:'Booking status 1'},401);
+   await api('GET','/api/reviews',null,undefined,401);
+   assert.equal((await api('POST',general,null,{content:'Book an appointment'})).state.handoff,'BOOKING');
+   const gc=(await api('POST','/api/agents/conversations',customer,{agent_type:'GENERAL'},201)).conversation;
+   const url='/api/agents/conversations/'+gc.id+'/messages';
+   assert.match((await api('POST',url,customer,{content:'Repair status '+booking.booking_id},201)).agentMessage.content,/Ready/);
+   assert.match((await api('POST',url,customer,{content:'Engine noise'},201)).agentMessage.content,/Preliminary.*unavailable/);
+   await api('POST','/api/translate',stranger,{type:'chat',id:summary.agentMessage.id,target:'ur'},404);
+   await t.test('Google pin, driving fee, source isolation and cache with mocked HTTP',async()=>{
+    const original=global.fetch;
+    let translations=0;
+    Object.assign(process.env,{GOOGLE_MAPS_ENABLED:'true',GOOGLE_TRANSLATE_ENABLED:'true',GOOGLE_MAPS_API_KEY:'test',GOOGLE_TRANSLATE_API_KEY:'test'});
+    try{
+     global.fetch=async(url,opts)=>{
+      if(url.startsWith(base))return original(url,opts);
+      if(url.startsWith('https://routes.googleapis.com/'))return Response.json({routes:[{distanceMeters:2300}]});
+      if(url.startsWith('https://geocode.googleapis.com/'))return Response.json({results:[{formattedAddress:'Synthetic pin'}]});
+      assert.ok(url.startsWith('https://translation.googleapis.com/'));
+      translations++;
+      return Response.json({data:{translations:[{translatedText:'Mock translation'}]}});
+     };
+     const estimate=(await api('POST','/api/pickups/estimate',customer,{latitude:33,longitude:73})).data;
+     assert.equal(estimate.pickup_fee,115);assert.equal(estimate.address,'Synthetic pin');assert.equal(estimate.distance_method,'google_drive');
+     for(const cached of [false,true])assert.equal((await api('POST','/api/translate',customer,{type:'service',id:service.service_id,target:'ur'})).cached,cached);
+     assert.equal(translations,1);
+     for(const [type,id] of [['product',product.id],['chat',summary.agentMessage.id]])assert.equal((await api('POST','/api/translate',customer,{type,id,target:'ur'})).translated,'Mock translation');
+     global.fetch=(url,opts)=>url.startsWith(base)?original(url,opts):Promise.resolve(new Response('',{status:503}));
+     await api('POST','/api/pickups/estimate',customer,{latitude:33,longitude:73},502);
+    }finally{
+      global.fetch=original;
+      Object.assign(process.env,{GOOGLE_MAPS_ENABLED:'false',GOOGLE_TRANSLATE_ENABLED:'false',GOOGLE_MAPS_API_KEY:'',GOOGLE_TRANSLATE_API_KEY:''});
+    }
+   });
    const reminder=(await api('POST','/api/agents/reminders',customer,{vehicle_info:'Toyota',service_type:'Oil check',due_date:'2020-01-01'},201)).reminder;
    const scheduler=require('../src/jobs/maintenance.scheduler');await Promise.all([scheduler.processDueReminders(),scheduler.processDueReminders()]);assert.equal((await db.query("SELECT count(*)::int n FROM notifications WHERE user_id=$1 AND type='SERVICE_REMINDER'",[customer.id])).rows[0].n,1);
    await api('DELETE',`/api/agents/reminders/${reminder.id}`,stranger,undefined,404);
@@ -177,11 +306,11 @@ test('Combined team workflows',async t=>{
     // Exercise the approved path only against the loopback test provider.
     process.env.GENERAL_AI_QUALITY_APPROVED='true';
     const c=(await api('POST','/api/agents/conversations',customer,{agent_type:'GENERAL'},201)).conversation;
-    const reply=await api('POST',`/api/agents/conversations/${c.id}/messages`,customer,{content:'Explain the services'},201);
+    const reply=await api('POST',`/api/agents/conversations/${c.id}/messages`,customer,{content:'Engine noise'},201);
     assert.ok(JSON.stringify(reply).includes('Test provider response'));
     await api('POST',`/api/agents/conversations/${c.id}/messages`,stranger,{content:'Not my conversation'},404);
     delete process.env.GENERAL_AI_QUALITY_APPROVED;
-    await api('POST',`/api/agents/conversations/${c.id}/messages`,customer,{content:'Unavailable'},503);
+    await api('POST',`/api/agents/conversations/${c.id}/messages`,customer,{content:'Unavailable'},201);
     const draft=(await api('POST','/api/agents/conversations',customer,{agent_type:'BOOKING'},201)).conversation;
     const before=await db.query('SELECT count(*)::int AS n FROM service_bookings');
     await api('POST',`/api/agents/conversations/${draft.id}/messages`,customer,{content:'Oil service tomorrow Corolla'},201);
@@ -194,6 +323,7 @@ test('Combined team workflows',async t=>{
   await t.test('refund then cancellation restores reservations once',async()=>{
    await api('POST',`/api/inventory/parts/${part.id}/adjustments`,manager,{type:'Purchase',quantity:2,destination_stock:'web'});
    await api('PUT',`/api/store/cart/items/${product.id}`,customer,{quantity:2});
+   assert.equal((await api('GET','/api/store/cart',customer)).data[0].cart_total,'100.00');
    const o=(await api('POST','/api/store/checkout',customer,{delivery_address:'Test address',payment_method:'Bank Transfer',idempotency_key:'refund-transaction'},201)).data;
    await api('POST',`/api/store/orders/${o.id}/payments`,manager,{kind:'Payment'},201);
    await api('PUT',`/api/store/orders/${o.id}/status`,customer,{status:'Cancelled'},409);
@@ -204,6 +334,32 @@ test('Combined team workflows',async t=>{
    assert.equal((await db.query('SELECT web_qty FROM inventory WHERE part_id=$1',[part.id])).rows[0].web_qty,2);
    assert.equal((await db.query('SELECT sum(amount) AS total FROM insha_store_revenue')).rows[0].total,'50.00');
   });
+  await t.test('bounded pages, ownership before offset and invalid pagination',async()=>{
+    for(const [path,user] of [
+      ['vehicles',owner],['vehicles',customer],['vehicles/'+vehicle.vehicle_id+'/history',customer],
+      ['services',null],['bays',null],['packages',null],['bookings',customer],['bookings/admin',owner],['bookings/assigned',mechanic],
+      ['pickups',customer],['workers',owner],['jobs/assigned',mechanic],['jobs/vehicles/'+vehicle.vehicle_id+'/history',customer],
+      ['inventory/parts',manager],['inventory/requisitions',manager],['inventory/transactions',manager],
+      ['store/categories',null],['store/products',null],['store/orders',manager],['reviews',manager],
+      ['agents/conversations',customer],['agents/reminders',customer],['notifications',customer]
+    ]){
+      const read=async offset=>{
+        const body=await api('GET','/api/'+path+'?limit=1&offset='+offset,user);
+        const list=body.data?.records||body.data||body.reviews||body.conversations||body.reminders||body.notifications;
+        assert.ok(Array.isArray(list)&&list.length<=1,path);
+        return list;
+      };
+      const first=await read(0),second=await read(1);
+      if(second.length)assert.notDeepEqual(first,second,path);
+      assert.equal((await read(999)).length,0,path);
+      await api('GET','/api/'+path+'?limit=101',user,undefined,400);
+    }
+    for(const q of ['offset=-1','offset=1000001','limit=1&limit=2','limit=0','limit=1.5'])
+      await api('GET','/api/packages?'+q,null,undefined,400);
+    const own=(await api('GET','/api/store/orders?limit=1',order.other)).data;
+    assert.ok(own.every(o=>o.id!==order.id));
+  });
+  if(process.env.RUN_LOAD==='true')await require('./catalogue-load')(db,base,makeUser,service.service_id);
  }finally{
   for(const client of clients)client.disconnect();if(io)await new Promise(r=>io.close(r));if(server?.listening)await new Promise(r=>server.close(r));if(db)await db.end();await setup.query(`DROP SCHEMA ${schema} CASCADE`);await setup.end();
  }

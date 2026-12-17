@@ -1,14 +1,11 @@
-const { generateLlamaResponse } = require("../../integrations/llama.service");
-const { createNotification } = require("../notifications/notifications.service");
+const dialogue=require('./dialogue');
+
 const agentsRepo = require("./agents.repository");
 
 const {getSetting}=require('../settings/settings.service');
 const {httpError}=require('../../common/errors');
-async function enabled(type) {
-  if (type === "GENERAL" && process.env.GENERAL_AI_QUALITY_APPROVED !== "true") {
-    throw httpError(503, "The general assistant is unavailable pending quality review.");
-  }
-  if (!await getSetting(`agents.${type.toLowerCase()}.enabled`)) {
+async function enabled(type,client) {
+  if (!await getSetting(`agents.${type.toLowerCase()}.enabled`,client)) {
     throw httpError(503, "This agent is disabled by the administrator.");
   }
 }
@@ -26,11 +23,11 @@ async function startConversation(userId, agentType) {
   );
 }
 
-async function listUserConversations(userId) {
-  return agentsRepo.findConversationsByUser(userId);
+async function listUserConversations(userId,page) {
+  return agentsRepo.findConversationsByUser(userId,page);
 }
 
-async function getConversationMessages(conversationId, userId) {
+async function getConversationMessages(conversationId, userId,page) {
   const conversation = await agentsRepo.findConversationByIdAndUser(
     conversationId,
     userId
@@ -43,20 +40,22 @@ async function getConversationMessages(conversationId, userId) {
   }
 
   const messages = await agentsRepo.findMessagesByConversationId(
-    conversationId
+    conversationId,page
   );
 
   return { conversation, messages };
 }
 
-async function sendMessage(conversationId,userId,content){
+async function sendMessage(conversationId,userId,content,expectedType){
  return require('../../common/database').transaction(async client=>{
   // Use the same conversation lock as actual booking confirmation.
   await client.query('SELECT pg_advisory_xact_lock(874242,$1)',[conversationId]);
   const conv=(await client.query('SELECT * FROM agent_conversations WHERE id=$1 AND user_id=$2',[conversationId,userId])).rows[0];
-  if(!conv)throw httpError(404,'Conversation not found.');
-  await enabled(conv.agent_type);
-  const result=await generateLlamaResponse({agentType:conv.agent_type,message:content,currentState:conv.state});
+  if(!conv||(expectedType&&conv.agent_type!==expectedType))throw httpError(404,'Conversation not found.');
+  await enabled(conv.agent_type,client);
+  const result=conv.agent_type==='BOOKING'
+   ?await dialogue.booking(client,userId,content,conv.state)
+   :await dialogue.general(client,userId,content);
   return agentsRepo.appendTurnAndUpdateState({conversationId,userContent:content,agentReply:result.reply,nextState:result.state,completed:result.completed},client);
  });
 }
@@ -71,8 +70,8 @@ async function createReminder({ userId, vehicleInfo, serviceType, dueDate, notes
   });
 }
 
-async function listUserReminders(userId) {
-  return agentsRepo.findRemindersByUser(userId);
+async function listUserReminders(userId,page) {
+  return agentsRepo.findRemindersByUser(userId,page);
 }
 
 async function deleteReminder(reminderId, userId) {
@@ -85,7 +84,7 @@ async function deleteReminder(reminderId, userId) {
   return deleted;
 }
 
-module.exports = {
+module.exports = {enabled,
   startConversation,
   listUserConversations,
   getConversationMessages,

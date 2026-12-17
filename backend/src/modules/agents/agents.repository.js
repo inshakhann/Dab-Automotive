@@ -30,14 +30,13 @@ async function createConversationWithWelcome(userId, agentType, welcomeText) {
   }
 }
 
-async function findConversationsByUser(userId) {
+async function findConversationsByUser(userId,{limit=100,offset=0}={}) {
   const result = await pool.query(
     `SELECT id, agent_type, state, created_at, updated_at
      FROM agent_conversations
      WHERE user_id = $1
-     ORDER BY updated_at DESC
-     LIMIT 50`,
-    [userId]
+     ORDER BY updated_at DESC,id DESC LIMIT $2 OFFSET $3`,
+    [userId,limit,offset]
   );
   return result.rows;
 }
@@ -52,13 +51,13 @@ async function findConversationByIdAndUser(conversationId, userId) {
   return result.rows[0] || null;
 }
 
-async function findMessagesByConversationId(conversationId) {
+async function findMessagesByConversationId(conversationId,{limit=100,offset=0}={}) {
   const result = await pool.query(
     `SELECT id, sender, content, metadata, created_at
      FROM agent_messages
      WHERE conversation_id = $1
-     ORDER BY created_at ASC, id ASC`,
-    [conversationId]
+     ORDER BY created_at ASC, id ASC LIMIT $2 OFFSET $3`,
+    [conversationId,limit,offset]
   );
   return result.rows;
 }
@@ -127,13 +126,13 @@ async function insertReminder({
   return result.rows[0];
 }
 
-async function findRemindersByUser(userId) {
+async function findRemindersByUser(userId,{limit=100,offset=0}={}) {
   const result = await pool.query(
     `SELECT id, user_id, vehicle_info, service_type, due_date, status, notes, created_at
      FROM service_reminders
      WHERE user_id = $1
-     ORDER BY due_date ASC`,
-    [userId]
+     ORDER BY due_date ASC,id ASC LIMIT $2 OFFSET $3`,
+    [userId,limit,offset]
   );
   return result.rows;
 }

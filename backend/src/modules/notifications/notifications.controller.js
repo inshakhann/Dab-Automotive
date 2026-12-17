@@ -5,7 +5,7 @@ async function getMyNotifications(req, res, next) {
     const limit = req.query.limit || 30;
     const data = await notificationsService.listUserNotifications(
       req.user.id,
-      limit
+      limit,req.pagination.offset
     );
     return res.status(200).json({
       success: true,

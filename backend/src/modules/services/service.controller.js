@@ -2,7 +2,7 @@ const serviceService = require("./service.service");
 
 const getAllServices = async (req, res, next) => {
   try {
-    const services = await serviceService.getAllServices();
+    const services = await serviceService.getAllServices(req.pagination);
 
     res.status(200).json({
       success: true,

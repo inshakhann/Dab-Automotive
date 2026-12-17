@@ -24,18 +24,22 @@ async function startServer() {
       if(process.env.REMINDERS_ENABLED==='true') stopReminders=require('./modules/reminders/reminder.service').startReminderScheduler();
     });
 
-    for (const signal of ["SIGINT", "SIGTERM"]) {
-      process.once(signal, () => {
+    let closing=false;
+    async function shutdown(){
+      if(closing)return;
+      closing=true;
+      const timeout=setTimeout(()=>process.exit(1),10000);
+      timeout.unref();
+      try{
         stopReminders();
-        io.disconnectSockets(true);
-        io.close();
-        server.close(async () => {
-          await pool.end();
-          process.exit(0);
-        });
-        setTimeout(() => process.exit(1), 10000).unref();
-      });
+        // Socket.IO owns the attached HTTP server and closes it once.
+        await io.close();
+        await pool.end();
+      }catch{
+        process.exitCode=1;
+      }
     }
+    for(const signal of ['SIGINT','SIGTERM'])process.once(signal,shutdown);
     server.on("error", (error) => {
       console.error("Server failed to start:", error.message);
       process.exit(1);

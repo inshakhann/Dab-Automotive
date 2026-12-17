@@ -12,7 +12,7 @@ async function createConversation(req, res, next) {
 
 async function getMyConversations(req, res, next) {
   try {
-    const conversations = await agentsService.listUserConversations(req.user.id);
+    const conversations = await agentsService.listUserConversations(req.user.id,req.pagination);
     return res.status(200).json({ success: true, conversations });
   } catch (error) {
     return next(error);
@@ -23,7 +23,7 @@ async function getConversationDetail(req, res, next) {
   try {
     const data = await agentsService.getConversationMessages(
       req.params.id,
-      req.user.id
+      req.user.id,req.pagination
     );
     return res.status(200).json({ success: true, ...data });
   } catch (error) {
@@ -61,7 +61,7 @@ async function addReminder(req, res, next) {
 
 async function getMyReminders(req, res, next) {
   try {
-    const reminders = await agentsService.listUserReminders(req.user.id);
+    const reminders = await agentsService.listUserReminders(req.user.id,req.pagination);
     return res.status(200).json({ success: true, reminders });
   } catch (error) {
     return next(error);

@@ -460,3 +460,27 @@ test("9. Stop after three failed email attempts and clear results on reschedule"
   assert.equal(failed.channel_results.whatsapp, "disabled");
   assert.equal(emailAttempts - before, 3);
 });
+
+test("10. Both offsets deliver in-app and mock email once and ignore cancelled bookings",async()=>{
+ const {processDueReminders}=require('../src/modules/reminders/reminder.service');
+ const {upsertBookingReminders}=require('../src/modules/bookings/booking.repository');
+ const id=createdBookingIds.at(-1);
+ failEmail=false;
+ const before=emailAttempts;
+ const at=new Date(Date.now()+48*3600000);
+ await upsertBookingReminders(pool,id,at);
+ const due=await pool.query('SELECT * FROM reminders WHERE booking_id=$1 AND status=\'pending\' AND reminder_type IN (\'24_hours\',\'2_hours\')',[id]);
+ assert.deepEqual(due.rows.map(r=>(+at-+new Date(r.scheduled_at))/3600000).sort((a,b)=>a-b),[2,24]);
+ await pool.query('UPDATE reminders SET scheduled_at=now() WHERE reminder_id=ANY($1)',[due.rows.map(r=>r.reminder_id)]);
+ await processDueReminders();await processDueReminders();
+ assert.equal(emailAttempts-before,2);
+ for(const r of (await pool.query('SELECT * FROM reminders WHERE reminder_id=ANY($1)',[due.rows.map(r=>r.reminder_id)])).rows){
+   assert.equal(r.channel_results.email,'accepted');
+   assert.equal(r.channel_results.in_app,'created');
+ }
+ await pool.query("UPDATE service_bookings SET status='cancelled' WHERE booking_id=$1",[id]);
+ await pool.query("UPDATE reminders SET status='pending',channel_results='{}',scheduled_at=now() WHERE booking_id=$1",[id]);
+ await processDueReminders();
+ assert.equal(emailAttempts-before,2);
+ assert.equal((await pool.query("SELECT count(*)::int AS n FROM reminders WHERE booking_id=$1 AND channel_results<>'{}'",[id])).rows[0].n,0);
+});

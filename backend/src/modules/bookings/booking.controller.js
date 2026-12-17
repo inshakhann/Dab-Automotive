@@ -14,7 +14,7 @@ const getAllBookings = async (req, res, next) => {
       return res.status(404).json({ success: false, message: "Customer profile not found" });
     }
 
-    const bookings = await bookingService.getAllBookings(customerId);
+    const bookings = await bookingService.getAllBookings(customerId,req.pagination);
 
     res.status(200).json({ success: true, data: bookings });
   } catch (error) {
@@ -93,7 +93,9 @@ const createBooking = async (req, res, next) => {
 
 const updateBooking = async (req, res, next) => {
   try {
-    const customerId = await getCustomerId(req.user.id);
+    const customerId = req.user.role==='owner'
+      ? (await require('../../config/db').query('SELECT customer_id FROM service_bookings WHERE booking_id=$1',[req.params.id])).rows[0]?.customer_id
+      : await getCustomerId(req.user.id);
     const bookingId = Number(req.params.id);
     const { startTime } = req.body;
 
@@ -130,7 +132,9 @@ const updateBooking = async (req, res, next) => {
 
 const cancelBooking = async (req, res, next) => {
   try {
-    const customerId = await getCustomerId(req.user.id);
+    const customerId = req.user.role==='owner'
+      ? (await require('../../config/db').query('SELECT customer_id FROM service_bookings WHERE booking_id=$1',[req.params.id])).rows[0]?.customer_id
+      : await getCustomerId(req.user.id);
     const bookingId = Number(req.params.id);
 
     if (!customerId) {

@@ -10,15 +10,15 @@ async function insertNotification({ userId, type, title, message }) {
   return result.rows[0];
 }
 
-async function findUserNotifications(userId, limit = 30) {
+async function findUserNotifications(userId, limit = 30,offset=0) {
   const [listRes, unreadRes] = await Promise.all([
     pool.query(
       `SELECT id, type, title, message, is_read, created_at
        FROM notifications
        WHERE user_id = $1
-       ORDER BY created_at DESC
-       LIMIT $2`,
-      [userId, limit]
+       ORDER BY created_at DESC,id DESC
+       LIMIT $2 OFFSET $3`,
+      [userId, limit,offset]
     ),
     pool.query(
       `SELECT COUNT(*)::int AS unread_count

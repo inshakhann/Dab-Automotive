@@ -1,6 +1,6 @@
 const serviceRepo = require("./service.repository");
 
-const getAllServices = () => serviceRepo.findAll();
+const getAllServices = page => serviceRepo.findAll(page);
 const getServiceById = (id) => serviceRepo.findById(id);
 const createService = (name, description, price, duration) =>
   serviceRepo.insertService(name, description, price, duration);

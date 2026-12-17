@@ -1,15 +1,17 @@
 const express = require("express");
 const { body, param, query } = require("express-validator");
 const authenticate = require("../../middleware/authenticate");
-const authorize = require("../../middleware/authorize");
+
 const validate = require("../../middleware/validate");
 const controller = require("./reviews.controller");
 
 const router = express.Router();
 
-// Public GET reviews (supports ?target_type=PRODUCT|SERVICE&product_id=1&lang=en|ur)
+// Scoped GET reviews (supports ?target_type=PRODUCT|SERVICE&product_id=1&lang=en|ur)
 router.get(
   "/",
+  authenticate, require("../../middleware/allow-roles")("customer","owner","administrator","store_manager"),
+  query('hidden').optional().isIn(['true','false']).custom((v,{req})=>v!=='true'||req.user.role==='owner'),
   query("target_type")
     .optional()
     .isIn(["PRODUCT", "SERVICE"])
@@ -28,6 +30,7 @@ router.get(
 router.post(
   "/",
   authenticate,
+  require("../../middleware/allow-roles")("customer"),
   body("target_type")
     .isIn(["PRODUCT", "SERVICE"])
     .withMessage("target_type must be PRODUCT or SERVICE."),
@@ -50,16 +53,22 @@ router.post(
 router.get(
   "/insights",
   authenticate,
-  authorize("reviews.insights"),
-  controller.getInsights
+  require("../../middleware/allow-roles")("owner","administrator","store_manager"),
+  query('sentiment').optional().isIn(['POSITIVE','NEGATIVE','NEUTRAL']),
+  ...['product_id','booking_id'].map(k=>query(k).optional().isInt({min:1,max:2147483647})),
+  ...['start_date','end_date'].map(k=>query(k).optional().isDate({format:'YYYY-MM-DD',strictMode:true})),
+  validate,controller.getInsights
 );
 
-// Owner/Admin flag inappropriate review
-router.patch(
+// Reporting a review does not change visibility.
+router.put('/:id/visibility',authenticate,require('../../middleware/allow-roles')('owner'),
+  param('id').isInt({min:1,max:2147483647}).toInt(),body('hidden').custom(v=>typeof v==='boolean'),
+  validate,controller.changeVisibility);
+for(const method of ["put","patch"])router[method](
   "/:id/flag",
   authenticate,
-  authorize("reviews.moderate"),
-  param("id").isInt({ min: 1 }).toInt(),
+  require("../../middleware/allow-roles")("owner","store_manager"),
+  param("id").isInt({ min: 1,max:2147483647 }).toInt(),
   body("reason")
     .isString()
     .trim()

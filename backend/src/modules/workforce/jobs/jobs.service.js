@@ -13,14 +13,16 @@ const assignJob = async (jobId, workerId, bayId) => {
     return updated;
 };
 
-const getAssignedJobs = async (user, paramWorkerId) => {
+const getAssignedJobs = async (user, paramWorkerId,page) => {
     let workerId = paramWorkerId ? Number(paramWorkerId) : null;
     if (user.role === 'mechanic') {
         const worker = await jobsRepo.getWorkerByUserId(user.id);
         if (!worker) throw require('../../../common/errors').httpError(400,"Worker profile not found.");
+        if(paramWorkerId && Number(paramWorkerId)!==worker.id)
+            throw require('../../../common/errors').httpError(403,'Access limited to your own worker record.');
         workerId = worker.id;
     }
-    return await jobsRepo.getMechanicJobs(workerId);
+    return await jobsRepo.getMechanicJobs(workerId,page);
 };
 
 const getSingleJob = async (jobId) => {
@@ -73,8 +75,8 @@ const savePhoto = async (jobId, photoUrl, uploadedBy, caption) => {
     return await jobsRepo.saveJobPhoto(jobId, photoUrl, uploadedBy, caption);
 };
 
-const getMaintenanceHistory = async (vehicleId) => {
-    return await jobsRepo.getVehicleHistory(vehicleId);
+const getMaintenanceHistory = async (vehicleId,page) => {
+    return await jobsRepo.getVehicleHistory(vehicleId,page);
 };
 
 const getDashboardData = async (user, paramWorkerId) => {
@@ -82,12 +84,17 @@ const getDashboardData = async (user, paramWorkerId) => {
     if (user.role === 'mechanic') {
         const worker = await jobsRepo.getWorkerByUserId(user.id);
         if (!worker) throw require('../../../common/errors').httpError(400,"Worker profile not found.");
+        if(paramWorkerId && Number(paramWorkerId)!==worker.id)
+            throw require('../../../common/errors').httpError(403,'Access limited to your own worker record.');
         workerId = worker.id;
     }
     return await jobsRepo.getMechanicDashboard(workerId, user.id);
 };
 
-module.exports = {
+async function repairForBooking(client,bookingId,customerId){
+ return (await client.query('SELECT j.status FROM job_cards j JOIN service_bookings b USING(booking_id) WHERE j.booking_id=$1 AND b.customer_id=$2',[bookingId,customerId])).rows[0];
+}
+module.exports = {repairForBooking,
     createJob,
     assignJob,
     getAssignedJobs,

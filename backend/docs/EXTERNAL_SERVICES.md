@@ -10,9 +10,9 @@ For real delivery use `MAIL_MODE=smtp`, `SMTP_HOST`, `SMTP_PORT` (465 or 587), `
 
 ## Llama and booking assistant
 
-Keep `GENERAL_AI_QUALITY_APPROVED=false` while answer quality is under review. The default blocks GENERAL conversation creation and new replies even if an administrator enables `agents.general.enabled`. A future release requires both explicit quality approval and the administrator setting. Booking remains controlled independently by `agents.booking.enabled`.
+Keep GENERAL_AI_QUALITY_APPROVED=false. The administrator setting agents.general.enabled gates deterministic FAQs, status, fallback and handoff. Only authenticated symptom generation requires both switches. The provider gate failed. The API returns a preliminary disclaimer and directs users to a mechanic when guidance is unavailable. Booking has its own agents.booking.enabled switch. See [booking and Google setup](DELIVERABLE_2.md).
 
-`llama.base_url` or `LLAMA_API_URL` points to an Ollama-compatible service exposing `/api/generate`. `LLAMA_MODEL` defaults to `llama3`. `llama.api_key` is sent as a Bearer token when configured. GENERAL separates instructions from customer input and has an eight-second deadline. Missing, unavailable, empty or truncated generations return HTTP 503. The adapter no longer substitutes canned advice. See the [acceptance evaluation](GENERAL_EVALUATION.md) before considering any change to the release gate.
+`llama.base_url` or `LLAMA_API_URL` points to an Ollama-compatible service exposing `/api/generate`. `LLAMA_MODEL` defaults to `llama3`. `llama.api_key` is sent as a Bearer token when configured. GENERAL separates instructions from customer input and has an eight-second deadline. The adapter rejects missing, unavailable, empty or truncated generations. The dialogue service catches that error and returns a safety notice. The adapter no longer substitutes canned advice. See the [acceptance evaluation](GENERAL_EVALUATION.md) before considering any change to the release gate.
 
 The booking assistant uses deterministic slot-filling for a draft. Its text is not a reservation. `/agents/conversations/{id}/book` uses the actual booking service, ownership checks and bay availability to create a reservation. The chat prompt setting is retained for future configurable booking text; the deterministic booking flow does not execute arbitrary prompt instructions.
 
@@ -42,11 +42,13 @@ Set Administrator setting `bert.base_url` to `http://127.0.0.1:8000`, or set `BE
 
 ## Urdu translation
 
-Public review requests with `lang=ur` use MyMemory and cache successful translations. Text is sent to that third-party service. Failed translation returns null and the original comment remains available. Requests currently translate at most the first 450 characters of a comment. `translate.api_key` is retained as encrypted configuration but is not consumed by this free-provider adapter. No paid translation integration is claimed.
+POST /api/translate uses Google Cloud Translation for active service and product text and owned chat messages. It requires GOOGLE_TRANSLATE_ENABLED=true and translate.api_key or GOOGLE_TRANSLATE_API_KEY. Leave it off until billing and outbound data are approved. Catalogue translations use a bounded five-minute in-process cache. Chat text bypasses that cache.
+
+Authorized review requests with `lang=ur` use MyMemory and cache successful translations. Text is sent to that third-party service. Failed translation returns null and the original comment remains available. Requests currently translate at most the first 450 characters of a comment. `translate.api_key` is retained as encrypted configuration but is not consumed by this free-provider adapter. No paid translation integration is claimed.
 
 ## Pickup estimates
 
-Configure actual `WORKSHOP_LATITUDE`, `WORKSHOP_LONGITUDE` and `PICKUP_FEE_PER_KM`. Missing coordinates fail rather than silently assuming an address. Distance uses Haversine straight-line calculation and the response identifies `distance_method: straight_line_estimate`. `maps.api_key` is stored securely but no Google Maps road-route integration is implemented. The estimate is not driving distance or a travel-time guarantee.
+Configure actual `WORKSHOP_LATITUDE`, `WORKSHOP_LONGITUDE` and `PICKUP_FEE_PER_KM`. Missing coordinates fail rather than silently assuming an address. With Google disabled, distance uses Haversine straight-line calculation and the response identifies `distance_method: straight_line_estimate`. Google mode uses the encrypted maps.api_key or GOOGLE_MAPS_API_KEY and requires explicit approval before activation. The estimate is not driving distance or a travel-time guarantee.
 
 ## Reminders
 
@@ -56,7 +58,7 @@ Set `REMINDERS_ENABLED=true` in `.env`, restart, and enable `agents.reminder.ena
 
 ### Booking reminder delivery results
 
-Apply migration 018 before running this version. For a WhatsApp-only booking test set `BOOKING_EMAIL_ENABLED=false` and `OWNER_ALERTS_ENABLED=false` in the isolated process. The second switch skips the entire owner alert scan, including its in-app alerts. Both switches default to enabled. Leave `VOICE_CALL_ENABLED=false`. Use only disposable data and the intended recipient.
+Apply migrations through 020 before running this version. For a WhatsApp-only booking test set `BOOKING_EMAIL_ENABLED=false` and `OWNER_ALERTS_ENABLED=false` in the isolated process. The second switch skips the entire owner alert scan, including its in-app alerts. Both switches default to enabled. Leave `VOICE_CALL_ENABLED=false`. Use only disposable data and the intended recipient.
 
 Inspect outcomes without selecting recipient details.
 

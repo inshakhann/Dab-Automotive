@@ -6,6 +6,6 @@ const router = express.Router();
 
 router.use(authenticate);
 
-router.get("/customer", controller.getCustomerDashboard);
+router.get(["/customer","/user"], require("../../middleware/allow-roles")("customer"),controller.getCustomerDashboard);
 
 module.exports = router;

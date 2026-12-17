@@ -8,10 +8,10 @@ const validate = require('../../../middleware/validate');
 const { createWorkerValidation, updateWorkerValidation } = require('../workforce.validation');
 
 // Worker CRUD (Owner & Administrator)
-router.post('/', authenticate, authorize('owner', 'administrator'), createWorkerValidation, validate, workersController.createWorker);
+router.post('/', authenticate, authorize('owner'), createWorkerValidation, validate, workersController.createWorker);
 router.get('/', authenticate, authorize('owner', 'administrator'), workersController.getWorkers);
-router.put('/:id', authenticate, authorize('owner', 'administrator'), updateWorkerValidation, validate, workersController.updateWorker);
-router.delete('/:id', authenticate, authorize('owner', 'administrator'), workersController.deleteWorker);
+router.put('/:id', authenticate, authorize('owner'), updateWorkerValidation, validate, workersController.updateWorker);
+router.delete('/:id', authenticate, authorize('owner'), workersController.deleteWorker);
 
 // Attendance Routes (Mechanic - supports both logged-in user & explicit workerId)
 router.post('/attendance/check-in', authenticate, authorize('mechanic'), workersController.checkIn);

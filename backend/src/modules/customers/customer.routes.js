@@ -9,7 +9,7 @@ const {
 
 const router = express.Router();
 
-router.use(authenticate);
+router.use(authenticate, require("../../middleware/allow-roles")("customer"));
 
 router.get("/me", customerController.getMyProfile);
 router.post("/me", createCustomerValidation, validate, customerController.createMyProfile);

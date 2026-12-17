@@ -9,8 +9,8 @@ async function createNotification({ userId, type, title, message }) {
   });
 }
 
-async function listUserNotifications(userId, limit = 30) {
-  return notificationsRepo.findUserNotifications(userId, limit);
+async function listUserNotifications(userId, limit = 30,offset=0) {
+  return notificationsRepo.findUserNotifications(userId, limit,offset);
 }
 
 async function markNotificationRead(notificationId, userId) {

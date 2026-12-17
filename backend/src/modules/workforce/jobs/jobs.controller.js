@@ -10,6 +10,10 @@ const createJob = async (req, res, next) => {
     }
 };
 
+async function refreshProgress(req,jobId,change){
+ const broadcast=req.app.get('broadcastJob');
+ if(broadcast)await broadcast(Number(jobId),{jobId:Number(jobId),change,updatedAt:new Date()},'progress_updated').catch(()=>{});
+}
 const assignJob = async (req, res, next) => {
     try {
         const { jobId } = req.params;
@@ -23,7 +27,7 @@ const assignJob = async (req, res, next) => {
 
 const getAssignedJobs = async (req, res, next) => {
     try {
-        const jobs = await jobsService.getAssignedJobs(req.user, req.params.workerId);
+        const jobs = await jobsService.getAssignedJobs(req.user, req.params.workerId,req.pagination);
         res.status(200).json({ success: true, data: jobs });
     } catch (error) {
         return next(error);
@@ -53,6 +57,7 @@ const saveInspection = async (req, res, next) => {
     try {
         const { jobId } = req.params;
         const inspection = await jobsService.saveJobInspection(jobId, req.body);
+        await refreshProgress(req,jobId,'inspection');
         res.status(201).json({ success: true, message: "Inspection saved", data: inspection });
     } catch (error) {
         return next(error);
@@ -73,7 +78,7 @@ const updateStatus = async (req, res, next) => {
 
         // Socket.IO Real-Time Update
         const broadcast=req.app.get('broadcastJob');
-        if(broadcast)await broadcast(Number(jobId),{jobId:Number(jobId),newStatus,message:`Your vehicle status is now: ${newStatus}`,updatedAt:new Date()});
+        if(broadcast)await broadcast(Number(jobId),{jobId:Number(jobId),newStatus,progress_stage:require('./progress')(newStatus),message:`Your vehicle status is now: ${newStatus}`,updatedAt:new Date()});
 
         res.status(200).json({
             success: true,
@@ -99,6 +104,7 @@ const uploadPhoto = async (req, res, next) => {
         const uploadedBy = req.user.id;
         const caption = req.body.caption || null;
         const photo = await jobsService.savePhoto(jobId, photoUrl, uploadedBy, caption);
+        await refreshProgress(req,jobId,'photo');
         res.status(201).json({ success: true, message: "Photo uploaded", data: photo });
     } catch (error) {
         if(req.file)await require("node:fs/promises").unlink(req.file.path).catch(()=>{});
@@ -109,7 +115,7 @@ const uploadPhoto = async (req, res, next) => {
 const getVehicleHistory = async (req, res, next) => {
     try {
         const { vehicleId } = req.params;
-        const history = await jobsService.getMaintenanceHistory(vehicleId);
+        const history = await jobsService.getMaintenanceHistory(vehicleId,req.pagination);
         res.status(200).json({ success: true, data: history });
     } catch (error) {
         return next(error);

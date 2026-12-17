@@ -2,7 +2,7 @@ const bayService = require("./bay.service");
 
 const getAllBays = async (req, res, next) => {
   try {
-    const bays = await bayService.getAllBays();
+    const bays = await bayService.getAllBays(req.pagination);
 
     res.status(200).json({
       success: true,

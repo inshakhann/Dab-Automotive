@@ -77,7 +77,7 @@ test("OpenAPI document validates the unified core API documentation", async () =
       (count, path) => count + Object.keys(path).length,
       0,
     ),
-    117,
+    135,
   );
 });
 

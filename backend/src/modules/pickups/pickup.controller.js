@@ -6,7 +6,7 @@ const estimatePickup = async (req, res, next) => {
     const lat = Number(req.body.latitude);
     const lng = Number(req.body.longitude);
 
-    const estimate = pickupService.estimatePickupFee(lat, lng);
+    const estimate = await pickupService.estimatePickupFee(lat, lng);
 
     res.status(200).json({
       success: true,

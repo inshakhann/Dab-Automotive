@@ -2,7 +2,7 @@ const pool = require("../../config/db");
 
 const getClient = () => pool.connect();
 
-const findAllByCustomer = async (customerId) => {
+const findAllByCustomer = async (customerId,{limit=100,offset=0}={}) => {
   const result = await pool.query(`
     SELECT b.*, p.name AS package_name, v.make, v.model, v.plate_no, w.bay_name
     FROM service_bookings b
@@ -10,13 +10,13 @@ const findAllByCustomer = async (customerId) => {
     JOIN vehicles v ON b.vehicle_id = v.vehicle_id
     LEFT JOIN workshop_bays w ON b.bay_id = w.bay_id
     WHERE b.customer_id = $1
-    ORDER BY b.booking_id
-  `, [customerId]);
+    ORDER BY b.booking_id LIMIT $2 OFFSET $3
+  `, [customerId,limit,offset]);
   return result.rows;
 };
 
-const findByIdAndCustomer = async (id, customerId) => {
-  const result = await pool.query(`
+const findByIdAndCustomer = async (id, customerId, client=pool) => {
+  const result = await client.query(`
     SELECT b.*, p.name AS package_name, v.make, v.model, v.plate_no, w.bay_name
     FROM service_bookings b
     JOIN service_packages p ON b.package_id = p.package_id

@@ -5,8 +5,8 @@ const addWorker = async (workerData) => {
     return await workersRepo.createWorker(workerData);
 };
 
-const getWorkers = async () => {
-    return await workersRepo.getAllWorkers();
+const getWorkers = async (page) => {
+    return await workersRepo.getAllWorkers(page);
 };
 
 const editWorker = async (workerId, updateData) => {

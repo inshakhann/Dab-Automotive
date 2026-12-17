@@ -22,9 +22,9 @@ function attachSocket(server,app){
   socket.on('leave_job',jobId=>socket.leave(`job_${Number(jobId)}`));
  });
  // Recheck access before every private room broadcast, including revoked JWTs and reassignment.
- app.set('broadcastJob',async(jobId,payload)=>{
+ app.set('broadcastJob',async(jobId,payload,event="status_updated")=>{
   const sockets=await io.in(`job_${jobId}`).fetchSockets();
-  for(const socket of sockets){try{const user=await socketUser(socket.data.token);await canAccessJob(user,jobId);socket.emit('status_updated',payload);}catch{socket.leave(`job_${jobId}`);}}
+  for(const socket of sockets){try{const user=await socketUser(socket.data.token);await canAccessJob(user,jobId);socket.emit(event,payload);}catch{socket.leave(`job_${jobId}`);}}
  });
  return io;
 }

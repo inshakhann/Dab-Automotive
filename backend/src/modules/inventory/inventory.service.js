@@ -12,8 +12,8 @@ async function lowStock(c,partId){
  const p=(await c.query('SELECT p.*,i.workshop_qty,i.web_qty,i.low_stock_threshold FROM parts p JOIN inventory i ON i.part_id=p.id WHERE p.id=$1',[partId])).rows[0];
  if(p&&p.workshop_qty+p.web_qty<=p.low_stock_threshold)await notifyManagers(c,'LOW_STOCK',`Low stock: ${p.sku}`,`${p.name}: ${p.workshop_qty+p.web_qty} units available; threshold ${p.low_stock_threshold}.`);
 }
-async function list({search='',low_stock=false}={}){
- return (await db.query(`SELECT p.*,i.workshop_qty,i.web_qty,i.reserved_qty,i.low_stock_threshold FROM parts p JOIN inventory i ON i.part_id=p.id WHERE (p.name ILIKE $1 OR p.sku ILIKE $1) AND (NOT $2::boolean OR i.workshop_qty+i.web_qty<=i.low_stock_threshold) ORDER BY p.id LIMIT 100`,[`%${search}%`,low_stock])).rows;
+async function list({search='',low_stock=false,limit=100,offset=0}={}){
+ return (await db.query(`SELECT p.*,i.workshop_qty,i.web_qty,i.reserved_qty,i.low_stock_threshold FROM parts p JOIN inventory i ON i.part_id=p.id WHERE (p.name ILIKE $1 OR p.sku ILIKE $1) AND (NOT $2::boolean OR i.workshop_qty+i.web_qty<=i.low_stock_threshold) ORDER BY p.id LIMIT $3 OFFSET $4`,[`%${search}%`,low_stock,limit,offset])).rows;
 }
 async function get(id,c=db){const p=(await c.query('SELECT p.*,i.workshop_qty,i.web_qty,i.reserved_qty,i.low_stock_threshold FROM parts p JOIN inventory i ON i.part_id=p.id WHERE p.id=$1',[id])).rows[0];if(!p)throw httpError(404,'Part not found.');return p;}
 async function create(data,actor){return transaction(async c=>{
@@ -52,7 +52,7 @@ async function createRequisition(data,user){return transaction(async c=>{
  for(const i of data.items){const p=await get(i.part_id,c);if(!p.is_active)throw httpError(400,'Part is inactive.');await c.query('INSERT INTO requisition_items(requisition_id,part_id,quantity_requested) VALUES($1,$2,$3)',[req.id,i.part_id,i.quantity]);}
  await notifyManagers(c,'REQUISITION_PENDING',`Parts request #${req.id}`,`Parts requested for job #${data.job_card_id}.`);return req;
 });}
-async function requisitions(user){return (await db.query(`SELECT r.*,COALESCE((SELECT json_agg(i) FROM requisition_items i WHERE i.requisition_id=r.id),'[]'::json) AS items FROM parts_requisitions r WHERE $1::boolean OR requested_by=$2 ORDER BY id DESC LIMIT 100`,[user.role!=='mechanic',user.id])).rows;}
+async function requisitions(user,{limit=100,offset=0}={}){return (await db.query(`SELECT r.*,COALESCE((SELECT json_agg(i) FROM requisition_items i WHERE i.requisition_id=r.id),'[]'::json) AS items FROM parts_requisitions r WHERE $1::boolean OR requested_by=$2 ORDER BY id DESC LIMIT $3 OFFSET $4`,[user.role!=='mechanic',user.id,limit,offset])).rows;}
 async function decide(id,data,user){return transaction(async c=>{
  const r=(await c.query('SELECT * FROM parts_requisitions WHERE id=$1 FOR UPDATE',[id])).rows[0];if(!r)throw httpError(404,'Requisition not found.');if(r.status!=='Pending')throw httpError(409,'Requisition has already been decided.');
  const job=(await c.query('SELECT status FROM job_cards WHERE id=$1 FOR UPDATE',[r.job_card_id])).rows[0];

@@ -21,18 +21,24 @@ router.get('/assigned', authenticate, authorize('mechanic'), jobsController.getA
 router.get('/assigned/:workerId', authenticate, authorize('mechanic', 'owner', 'administrator'), jobsController.getAssignedJobs);
 
 router.get('/dashboard/mechanic', authenticate, authorize('mechanic'), jobsController.getMechanicDashboard);
-router.get('/dashboard/mechanic/:workerId', authenticate, authorize('mechanic', 'owner'), jobsController.getMechanicDashboard);
+router.get('/dashboard/mechanic/:workerId', authenticate, authorize('mechanic'), jobsController.getMechanicDashboard);
 
 router.get('/vehicles/:vehicleId/history', authenticate, authorize('customer', 'owner', 'administrator'), vehicleAccess, jobsController.getVehicleHistory);
 
+router.get('/:jobId/availability',authorize('owner'),async(req,res,next)=>{
+ try{
+  const data=await require('./jobs.repo').availability(req.params.jobId);
+  res.json({success:true,data});
+ }catch(e){next(e);}
+});
 // --- Job Create & Assign (Owner / Admin) ---
-router.post('/create', authenticate, authorize('owner', 'administrator'), createJobValidation, validate, jobsController.createJob);
-router.put('/:jobId/assign', authenticate, authorize('owner', 'administrator'), assignJobValidation, validate, jobsController.assignJob);
+router.post(['/','/create'], authenticate, authorize('owner'), createJobValidation, validate, jobsController.createJob);
+router.put('/:jobId/assign', authenticate, authorize('owner'), assignJobValidation, validate, jobsController.assignJob);
 
 // --- Single Job & Live Customer Progress ---
 router.get('/:jobId/progress', authenticate, authorize('customer', 'owner', 'mechanic', 'administrator'), jobsController.getJobById);
 router.get('/:jobId', authenticate, authorize('customer', 'owner', 'mechanic', 'administrator'), jobsController.getJobById);
-router.put('/:jobId', authenticate, authorize('owner', 'mechanic', 'administrator'), jobsController.updateJob);
+router.put('/:jobId', authenticate, authorize('owner', 'mechanic'), jobsController.updateJob);
 
 // --- Inspection, Status & Photos (Mechanic) ---
 router.post('/:jobId/inspection', authenticate, authorize('mechanic'), inspectionValidation, validate, jobsController.saveInspection);

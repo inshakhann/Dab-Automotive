@@ -34,8 +34,8 @@ Start the backend and use `/api/docs`. Save IDs returned by each step; never typ
 ## Reviews, agents and finance
 
 1. Owning Customer submits SERVICE review for completed booking, or PRODUCT review for delivered order. Send only the corresponding target ID. BERT output is null until configured; reviews still work.
-2. Administrator can flag reviews and read sentiment insights, configure Settings, read audit logs and record expenses. Owner can read profit/loss. See Swagger for date parameters.
-3. Administrator enables booking/general agents in Settings. Customer starts a conversation and sends messages. A chat draft alone reserves nothing. Confirm with `/agents/conversations/{id}/book` using real vehicle/package IDs and a future available slot.
+2. Store Manager or Owner may report a review via PUT /reviews/{id}/flag with a reason. Only Owner may hide or restore it via PUT /reviews/{id}/visibility with a boolean hidden. Administrator reads insights and audit logs and manages settings. Owner records expenses and reads profit/loss.
+3. Administrator enables the booking agent in Settings. The customer sends messages until a complete summary is shown. Confirm via POST /agents/conversations/{id}/book with confirmed set to true and the latest confirmation_id. Only the returned booking establishes a reservation. Keep symptom generation disabled.
 4. Maintenance reminders and notifications are private to the signed-in user. Scheduled delivery requires both `REMINDERS_ENABLED=true` in `.env` and `agents.reminder.enabled=true` in Settings.
 
 Do not include the Swagger Curl section in screenshots shared with others; it contains authorization tokens and may contain passwords.

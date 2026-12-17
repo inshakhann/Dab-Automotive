@@ -51,8 +51,8 @@ async function createReview({
   return created;
 }
 
-async function listReviews({ targetType, productId, bookingId, lang }) {
-  const rows = await reviewsRepo.findReviews({
+async function listReviews({ targetType, productId, bookingId, userId, lang, hidden, page }) {
+  const rows = await reviewsRepo.findReviews({userId,hidden,page,
     targetType,
     productId,
     bookingId,
@@ -91,11 +91,11 @@ async function deleteReview(reviewId, actorUserId) {
   return deleted;
 }
 
-async function getSentimentInsights() {
-  return reviewsRepo.fetchSentimentStats();
+async function getSentimentInsights(filters) {
+  return reviewsRepo.fetchSentimentStats(filters);
 }
 
-module.exports = {
+module.exports = {changeVisibility:reviewsRepo.changeVisibility,
   createReview,
   listReviews,
   flagReview,

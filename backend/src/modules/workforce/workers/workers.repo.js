@@ -15,7 +15,7 @@ const createWorker = async (workerData) => {
 };
 
 // 2. Saare workers lena (User profile + performance summary ke sath)
-const getAllWorkers = async () => {
+const getAllWorkers = async ({limit=100,offset=0}={}) => {
     const query = `
         SELECT 
             w.*,
@@ -28,9 +28,9 @@ const getAllWorkers = async () => {
         JOIN users u ON w.user_id = u.id
         LEFT JOIN job_cards jc ON jc.assigned_worker_id = w.id
         GROUP BY w.id, u.full_name, u.email, u.phone
-        ORDER BY w.created_at DESC;
+        ORDER BY w.created_at DESC,w.id DESC LIMIT $1 OFFSET $2;
     `;
-    const result = await db.query(query);
+    const result = await db.query(query,[limit,offset]);
     return result.rows;
 };
 

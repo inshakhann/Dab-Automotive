@@ -1,8 +1,8 @@
 # Dab Automotive — integrated team backend
 
-Start with [START_HERE.md](START_HERE.md).
+Start with [START_HERE.md](START_HERE.md) and the [Deliverable 2 checklist](backend/docs/DELIVERABLE_2.md).
 
-Before starting this release, apply migration 018 with `npm run migrate` from `backend`. Keep `GENERAL_AI_QUALITY_APPROVED=false` and `VOICE_CALL_ENABLED=false`. The general assistant failed the [local model evaluation](backend/docs/GENERAL_EVALUATION.md). Deterministic booking remains independent. See the [live verification report](backend/docs/LIVE_VERIFICATION.md) for results and limits.
+Before starting this release, apply migrations through 020 with `npm run migrate` from `backend`. Keep `GENERAL_AI_QUALITY_APPROVED=false` and `VOICE_CALL_ENABLED=false`. The general assistant failed the [local model evaluation](backend/docs/GENERAL_EVALUATION.md). Deterministic booking remains independent. See the [live verification report](backend/docs/LIVE_VERIFICATION.md) for results and limits.
 
 | Team source | Integrated functionality |
 | --- | --- |

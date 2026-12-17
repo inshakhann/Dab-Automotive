@@ -1,6 +1,6 @@
 const vehicleRepo = require("./vehicle.repository");
 
-const getVehicles = (customerId) => vehicleRepo.findAllByCustomerId(customerId);
+const getVehicles = (customerId,page) => vehicleRepo.findAllByCustomerId(customerId,page);
 const getVehicleById = (customerId, vehicleId) => vehicleRepo.findByIdAndCustomer(customerId, vehicleId);
 const getVehicleByIdForOwner = (vehicleId) => vehicleRepo.findByIdWithOwner(vehicleId);
 const createVehicle = (customerId, vehicle) => vehicleRepo.insertVehicle(customerId, vehicle);
@@ -16,15 +16,15 @@ const deleteVehicle = async (customerId, vehicleId) => {
   return vehicleRepo.softDeleteVehicle(customerId, vehicleId);
 };
 
-const getVehicleMaintenanceHistory = async (vehicleId) => {
+const getVehicleMaintenanceHistory = async (vehicleId,page) => {
   const hasJobCardsTable = await vehicleRepo.checkJobCardsTableExists();
 
   if (hasJobCardsTable) {
-    const records = await vehicleRepo.findHistoryWithJobCards(vehicleId);
+    const records = await vehicleRepo.findHistoryWithJobCards(vehicleId,page);
     return { source: "bookings_and_job_cards", records };
   }
 
-  const records = await vehicleRepo.findHistoryFromBookings(vehicleId);
+  const records = await vehicleRepo.findHistoryFromBookings(vehicleId,page);
   return {
     source: "service_bookings",
     note: "Job card details will automatically appear once the job_cards module is merged.",

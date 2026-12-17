@@ -3531,7 +3531,27 @@
             "description": "List of vehicles"
           }
         },
-        "operationId": "get_vehicles"
+        "operationId": "get_vehicles",
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 1000000
+            }
+          }
+        ]
       },
       "post": {
         "tags": [
@@ -3653,6 +3673,33 @@
           }
         },
         "operationId": "delete_vehicles_vehicleId"
+      },
+      "put": {
+        "tags": [
+          "Vehicles"
+        ],
+        "summary": "Update own vehicle",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "vehicleId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Vehicle updated"
+          }
+        },
+        "operationId": "patch_vehicles_vehicleId"
       }
     },
     "/vehicles/{vehicleId}/history": {
@@ -3673,6 +3720,24 @@
             "required": true,
             "schema": {
               "type": "integer"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 1000000
             }
           }
         ],
@@ -3698,7 +3763,27 @@
             "description": "List of services"
           }
         },
-        "operationId": "get_services"
+        "operationId": "get_services",
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 1000000
+            }
+          }
+        ]
       },
       "post": {
         "tags": [
@@ -3747,7 +3832,7 @@
             "bearerAuth": []
           }
         ],
-        "description": "Owner or Administrator required.",
+        "description": "Owner required.",
         "operationId": "post_services"
       }
     },
@@ -3808,7 +3893,26 @@
             "description": "List of packages"
           }
         },
-        "operationId": "get_packages"
+        "operationId": "get_packages",
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 0
+            }
+          }
+        ]
       },
       "post": {
         "tags": [
@@ -3868,7 +3972,7 @@
             "bearerAuth": []
           }
         ],
-        "description": "Owner or Administrator required.",
+        "description": "Owner required.",
         "operationId": "post_packages"
       }
     },
@@ -3894,6 +3998,102 @@
           }
         },
         "operationId": "get_packages_id"
+      },
+      "delete": {
+        "summary": "Owner deactivates record",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success"
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "Packages"
+        ],
+        "summary": "Owner replaces package",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "name",
+                  "price",
+                  "duration",
+                  "serviceIds"
+                ],
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "example": "Periodic Maintenance Package"
+                  },
+                  "description": {
+                    "type": "string"
+                  },
+                  "price": {
+                    "type": "number",
+                    "example": 8500
+                  },
+                  "duration": {
+                    "type": "integer",
+                    "example": 90
+                  },
+                  "serviceIds": {
+                    "type": "array",
+                    "items": {
+                      "type": "integer"
+                    },
+                    "example": [
+                      1,
+                      2
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Updated"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "description": "Owner required.",
+        "operationId": "post_packages",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          }
+        ]
       }
     },
     "/bays": {
@@ -3907,7 +4107,27 @@
             "description": "List of workshop bays"
           }
         },
-        "operationId": "get_bays"
+        "operationId": "get_bays",
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 1000000
+            }
+          }
+        ]
       },
       "post": {
         "tags": [
@@ -4005,7 +4225,27 @@
             "description": "List of bookings"
           }
         },
-        "operationId": "get_bookings"
+        "operationId": "get_bookings",
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 1000000
+            }
+          }
+        ]
       },
       "post": {
         "tags": [
@@ -4155,6 +4395,53 @@
           }
         },
         "operationId": "delete_bookings_id"
+      },
+      "put": {
+        "tags": [
+          "Bookings"
+        ],
+        "summary": "Reschedule booking (blocked after job card creation)",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "startTime"
+                ],
+                "properties": {
+                  "startTime": {
+                    "type": "string",
+                    "format": "date-time"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Booking rescheduled"
+          }
+        },
+        "operationId": "patch_bookings_id",
+        "description": "Owner or owning Customer before job creation."
       }
     },
     "/pickups/estimate": {
@@ -4197,7 +4484,8 @@
             "description": "Estimated distance in km and fee in PKR"
           }
         },
-        "operationId": "post_pickups_estimate"
+        "operationId": "post_pickups_estimate",
+        "description": "Customer supplies pin coordinates. Google mode returns address and driving fee. Submit this address with pickup. Legacy estimates are explicitly identified."
       }
     },
     "/pickups": {
@@ -4274,7 +4562,27 @@
           "409": {
             "description": "Invalid state transition"
           }
-        }
+        },
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 1000000
+            }
+          }
+        ]
       }
     },
     "/workers": {
@@ -4309,14 +4617,34 @@
             "description": "Duplicate, insufficient stock or invalid state transition"
           }
         },
-        "operationId": "get_workers"
+        "operationId": "get_workers",
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 1000000
+            }
+          }
+        ]
       },
       "post": {
         "tags": [
           "Workforce"
         ],
         "summary": "Create a worker profile",
-        "description": "Owner or Administrator. user_id must belong to an active Mechanic.",
+        "description": "Owner. user_id must belong to an active Mechanic.",
         "security": [
           {
             "bearerAuth": []
@@ -4388,7 +4716,7 @@
           "Workforce"
         ],
         "summary": "Update worker profile",
-        "description": "Owner or Administrator.",
+        "description": "Owner.",
         "security": [
           {
             "bearerAuth": []
@@ -4468,7 +4796,7 @@
           "Workforce"
         ],
         "summary": "Delete worker profile",
-        "description": "Owner or Administrator. Deactivates the worker profile; historical records remain.",
+        "description": "Owner. Deactivates the worker profile; historical records remain.",
         "security": [
           {
             "bearerAuth": []
@@ -4611,7 +4939,27 @@
             "description": "Duplicate, insufficient stock or invalid state transition"
           }
         },
-        "operationId": "get_jobs_assigned"
+        "operationId": "get_jobs_assigned",
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 1000000
+            }
+          }
+        ]
       }
     },
     "/jobs/assigned/{workerId}": {
@@ -4656,6 +5004,24 @@
               "minimum": 1,
               "example": 1
             }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 1000000
+            }
           }
         ],
         "operationId": "get_jobs_assigned_workerId"
@@ -4667,7 +5033,7 @@
           "Jobs"
         ],
         "summary": "Create job card",
-        "description": "Owner or Administrator. One job per active booking.",
+        "description": "Owner. One job per active booking.",
         "security": [
           {
             "bearerAuth": []
@@ -4746,7 +5112,7 @@
           "Jobs"
         ],
         "summary": "Assign mechanic and bay",
-        "description": "Owner or Administrator. Active worker and available bay required.",
+        "description": "Owner. Active worker and available bay required.",
         "security": [
           {
             "bearerAuth": []
@@ -4939,7 +5305,7 @@
           "Jobs"
         ],
         "summary": "Read job and progress",
-        "description": "Owner/Administrator, assigned Mechanic or owning Customer.",
+        "description": "Read progress_stage, status_history, inspections and photos. Join the authorized job room for status_updated and progress_updated events.",
         "security": [
           {
             "bearerAuth": []
@@ -5223,7 +5589,7 @@
           "Invoices"
         ],
         "summary": "Retrieve completed job invoice",
-        "description": "Owner or Administrator. Invoice is generated by job completion; this endpoint cannot create premature billing.",
+        "description": "Owner. Invoice is generated by job completion; this endpoint cannot create premature billing.",
         "security": [
           {
             "bearerAuth": []
@@ -5372,7 +5738,7 @@
           "Invoices"
         ],
         "summary": "Record workshop payment",
-        "description": "Owner or Administrator. Records an already received payment; does not charge a card. Overpayment rejected.",
+        "description": "Owner. Records an already received payment; does not charge a card. Overpayment rejected.",
         "security": [
           {
             "bearerAuth": []
@@ -5449,7 +5815,7 @@
           "Workforce"
         ],
         "summary": "Mechanic dashboard",
-        "description": "",
+        "description": "Active jobs scheduled today in Asia/Karachi, otherActiveJobs, attendance, pending requisitions and unread notices.",
         "security": [
           {
             "bearerAuth": []
@@ -5484,7 +5850,7 @@
           "Customers"
         ],
         "summary": "Customer dashboard",
-        "description": "",
+        "description": "Customer only. Own vehicles, bookings, repairs, reminders and recent orders.",
         "security": [
           {
             "bearerAuth": []
@@ -5519,7 +5885,7 @@
           "Inventory"
         ],
         "summary": "Inventory dashboard",
-        "description": "",
+        "description": "Store Manager only.",
         "security": [
           {
             "bearerAuth": []
@@ -5595,6 +5961,23 @@
             "schema": {
               "type": "boolean"
             }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 0
+            }
           }
         ],
         "operationId": "get_inventory_parts"
@@ -5604,7 +5987,7 @@
           "Inventory"
         ],
         "summary": "Create part and initial stock",
-        "description": "Owner, Administrator or Store Manager.",
+        "description": "Store Manager.",
         "security": [
           {
             "bearerAuth": []
@@ -5743,7 +6126,7 @@
           "Inventory"
         ],
         "summary": "Update part",
-        "description": "Owner, Administrator or Store Manager.",
+        "description": "Store Manager.",
         "security": [
           {
             "bearerAuth": []
@@ -5820,6 +6203,30 @@
           }
         },
         "operationId": "patch_inventory_parts_id"
+      },
+      "delete": {
+        "summary": "Store Manager deactivates record",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success"
+          }
+        }
       }
     },
     "/inventory/parts/{id}/adjustments": {
@@ -5828,7 +6235,7 @@
           "Inventory"
         ],
         "summary": "Purchase, allocate or adjust stock",
-        "description": "Owner, Administrator or Store Manager. Purchase needs destination; Allocation needs different source and destination; Adjustment needs source and a signed nonzero quantity.",
+        "description": "Store Manager. Purchase needs destination; Allocation needs different source and destination; Adjustment needs source and a signed nonzero quantity.",
         "security": [
           {
             "bearerAuth": []
@@ -5921,7 +6328,7 @@
           "Inventory"
         ],
         "summary": "List parts requests",
-        "description": "Owner, Administrator or Store Manager. Mechanic sees their requests only.",
+        "description": "Store Manager and Owner. Mechanics see only their requests.",
         "security": [
           {
             "bearerAuth": []
@@ -5947,7 +6354,27 @@
             "description": "Duplicate, insufficient stock or invalid state transition"
           }
         },
-        "operationId": "get_inventory_requisitions"
+        "operationId": "get_inventory_requisitions",
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 1000000
+            }
+          }
+        ]
       },
       "post": {
         "tags": [
@@ -6032,7 +6459,7 @@
           "Inventory"
         ],
         "summary": "Approve or reject parts request",
-        "description": "Owner, Administrator or Store Manager. Reason required for rejection. Approval atomically checks and consumes workshop stock.",
+        "description": "Store Manager. Reason required for rejection. Approval atomically checks and consumes workshop stock.",
         "security": [
           {
             "bearerAuth": []
@@ -6131,7 +6558,27 @@
             "description": "Duplicate, insufficient stock or invalid state transition"
           }
         },
-        "operationId": "get_inventory_transactions"
+        "operationId": "get_inventory_transactions",
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 1000000
+            }
+          }
+        ]
       }
     },
     "/inventory/dashboard": {
@@ -6140,7 +6587,7 @@
           "Inventory"
         ],
         "summary": "Dashboard",
-        "description": "Owner, Administrator or Store Manager.",
+        "description": "Store Manager only.",
         "security": [
           {
             "bearerAuth": []
@@ -6197,14 +6644,34 @@
             "description": "Duplicate, insufficient stock or invalid state transition"
           }
         },
-        "operationId": "get_store_categories"
+        "operationId": "get_store_categories",
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 1000000
+            }
+          }
+        ]
       },
       "post": {
         "tags": [
           "Store"
         ],
         "summary": "Create category",
-        "description": "Owner, Administrator or Store Manager.",
+        "description": "Store Manager.",
         "security": [
           {
             "bearerAuth": []
@@ -6267,7 +6734,7 @@
           "Store"
         ],
         "summary": "Update category",
-        "description": "Owner, Administrator or Store Manager.",
+        "description": "Store Manager.",
         "security": [
           {
             "bearerAuth": []
@@ -6342,8 +6809,13 @@
           "Store"
         ],
         "summary": "Search products and compatibility",
-        "description": "",
-        "security": [],
+        "description": "Public catalogue. Filtering by saved vehicle requires the owning customer JWT.",
+        "security": [
+          {},
+          {
+            "bearerAuth": []
+          }
+        ],
         "responses": {
           "200": {
             "description": "Successful response"
@@ -6406,6 +6878,47 @@
               "minimum": 1,
               "example": 2022
             }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 0
+            }
+          },
+          {
+            "name": "vehicle_id",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          },
+          {
+            "name": "min_price",
+            "in": "query",
+            "schema": {
+              "type": "number",
+              "minimum": 0
+            }
+          },
+          {
+            "name": "max_price",
+            "in": "query",
+            "schema": {
+              "type": "number",
+              "minimum": 0
+            }
           }
         ],
         "operationId": "get_store_products"
@@ -6415,7 +6928,7 @@
           "Store"
         ],
         "summary": "Create product",
-        "description": "Owner, Administrator or Store Manager. Link an inventory part; web stock is shared with that part.",
+        "description": "Store Manager. Link an inventory part; web stock is shared with that part.",
         "security": [
           {
             "bearerAuth": []
@@ -6578,7 +7091,7 @@
           "Store"
         ],
         "summary": "Update product",
-        "description": "Owner, Administrator or Store Manager.",
+        "description": "Store Manager.",
         "security": [
           {
             "bearerAuth": []
@@ -6690,6 +7203,30 @@
           }
         },
         "operationId": "patch_store_products_id"
+      },
+      "delete": {
+        "summary": "Store Manager deactivates record",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success"
+          }
+        }
       }
     },
     "/store/cart": {
@@ -6942,7 +7479,26 @@
             "description": "Duplicate, insufficient stock or invalid state transition"
           }
         },
-        "operationId": "get_store_orders"
+        "operationId": "get_store_orders",
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 0
+            }
+          }
+        ]
       }
     },
     "/store/orders/{id}": {
@@ -6998,7 +7554,7 @@
           "Store"
         ],
         "summary": "Update order status",
-        "description": "Owner, Administrator or Store Manager. Customers can only cancel their undispatched orders. Refund paid orders before cancellation; dispatched orders cannot be cancelled here.",
+        "description": "Store Manager. Customers can only cancel their undispatched orders. Refund paid orders before cancellation; dispatched orders cannot be cancelled here.",
         "security": [
           {
             "bearerAuth": []
@@ -7069,7 +7625,7 @@
           "Store"
         ],
         "summary": "Record received payment or refund",
-        "description": "Owner, Administrator or Store Manager. Full order amount only. Refunds before dispatch only; then cancel the refunded order. This records a manual transaction, not a bank transfer.",
+        "description": "Store Manager. Full order amount only. Refunds before dispatch only; then cancel the refunded order. This records a manual transaction, not a bank transfer.",
         "security": [
           {
             "bearerAuth": []
@@ -7137,9 +7693,13 @@
         "tags": [
           "Reviews"
         ],
-        "summary": "Public unflagged reviews",
-        "description": "",
-        "security": [],
+        "summary": "Read visible reviews within role scope",
+        "description": "Customers see their own reviews. Owner, Administrator and Store Manager can read visible reviews.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
         "responses": {
           "200": {
             "description": "Successful response"
@@ -7199,6 +7759,32 @@
                 "en",
                 "ur"
               ]
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 1000000
+            }
+          },
+          {
+            "name": "hidden",
+            "in": "query",
+            "description": "Owner only when true",
+            "schema": {
+              "type": "boolean"
             }
           }
         ],
@@ -7288,7 +7874,7 @@
           "Reviews"
         ],
         "summary": "Sentiment insights",
-        "description": "Owner or Administrator.",
+        "description": "Owner, Administrator and Store Manager.",
         "security": [
           {
             "bearerAuth": []
@@ -7314,7 +7900,53 @@
             "description": "Duplicate, insufficient stock or invalid state transition"
           }
         },
-        "operationId": "get_reviews_insights"
+        "operationId": "get_reviews_insights",
+        "parameters": [
+          {
+            "name": "product_id",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          },
+          {
+            "name": "booking_id",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          },
+          {
+            "name": "start_date",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "end_date",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "sentiment",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "POSITIVE",
+                "NEGATIVE",
+                "NEUTRAL"
+              ]
+            }
+          }
+        ]
       }
     },
     "/reviews/{id}/flag": {
@@ -7322,8 +7954,72 @@
         "tags": [
           "Reviews"
         ],
-        "summary": "Flag inappropriate review",
-        "description": "Owner or Administrator.",
+        "summary": "Flag review for moderation",
+        "description": "Owner or Store Manager. Reporting does not change visibility.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response"
+          },
+          "400": {
+            "description": "Invalid input"
+          },
+          "401": {
+            "description": "Login required or token expired"
+          },
+          "403": {
+            "description": "Permission or ownership denied"
+          },
+          "404": {
+            "description": "Record not found"
+          },
+          "409": {
+            "description": "Duplicate, insufficient stock or invalid state transition"
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "example": 1
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "reason": {
+                    "type": "string",
+                    "example": "Contains inappropriate content"
+                  }
+                },
+                "required": [
+                  "reason"
+                ]
+              }
+            }
+          }
+        },
+        "operationId": "patch_reviews_id_flag"
+      },
+      "put": {
+        "tags": [
+          "Reviews"
+        ],
+        "summary": "Flag review for moderation",
+        "description": "Owner or Store Manager. Reporting does not change visibility.",
         "security": [
           {
             "bearerAuth": []
@@ -7423,6 +8119,15 @@
               "type": "integer",
               "minimum": 1,
               "example": 20
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 1000000
             }
           }
         ],
@@ -7590,7 +8295,27 @@
             "description": "Duplicate, insufficient stock or invalid state transition"
           }
         },
-        "operationId": "get_agents_conversations"
+        "operationId": "get_agents_conversations",
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 1000000
+            }
+          }
+        ]
       },
       "post": {
         "tags": [
@@ -7687,6 +8412,24 @@
               "minimum": 1,
               "example": 1
             }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 1000000
+            }
           }
         ],
         "operationId": "get_agents_conversations_id"
@@ -7705,6 +8448,9 @@
           }
         ],
         "responses": {
+          "201": {
+            "description": "Successful response"
+          },
           "400": {
             "description": "Invalid input"
           },
@@ -7719,9 +8465,6 @@
           },
           "409": {
             "description": "Duplicate, insufficient stock or invalid state transition"
-          },
-          "201": {
-            "description": "Successful response"
           }
         },
         "parameters": [
@@ -7764,7 +8507,7 @@
           "Agents"
         ],
         "summary": "Confirm an actual service booking",
-        "description": "Customer profile and owned vehicle required. BOOKING conversation only. Repeating confirmation returns the existing booking.",
+        "description": "Customer only. Send confirmation_id from the latest complete conversation state. Repeated confirmation returns the existing booking.",
         "security": [
           {
             "bearerAuth": []
@@ -7809,26 +8552,20 @@
               "schema": {
                 "type": "object",
                 "properties": {
-                  "vehicle_id": {
-                    "type": "integer",
-                    "minimum": 1,
-                    "example": 1
+                  "confirmed": {
+                    "type": "boolean",
+                    "enum": [
+                      true
+                    ]
                   },
-                  "package_id": {
-                    "type": "integer",
-                    "minimum": 1,
-                    "example": 1
-                  },
-                  "start_time": {
+                  "confirmation_id": {
                     "type": "string",
-                    "format": "date-time",
-                    "example": "2027-01-15T05:00:00Z"
+                    "format": "uuid"
                   }
                 },
                 "required": [
-                  "vehicle_id",
-                  "package_id",
-                  "start_time"
+                  "confirmed",
+                  "confirmation_id"
                 ]
               }
             }
@@ -7869,7 +8606,27 @@
             "description": "Duplicate, insufficient stock or invalid state transition"
           }
         },
-        "operationId": "get_agents_reminders"
+        "operationId": "get_agents_reminders",
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 1000000
+            }
+          }
+        ]
       },
       "post": {
         "tags": [
@@ -8008,7 +8765,27 @@
           "409": {
             "description": "Invalid state transition"
           }
-        }
+        },
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 1000000
+            }
+          }
+        ]
       }
     },
     "/bookings/{id}/confirm": {
@@ -8017,7 +8794,7 @@
           "Bookings"
         ],
         "summary": "Confirm pending booking",
-        "description": "Owner or Administrator. Pickup list also returns a customer\u2019s own requests.",
+        "description": "Owner. Pickup list also returns a customer\u2019s own requests.",
         "security": [
           {
             "bearerAuth": []
@@ -8054,7 +8831,7 @@
           "Pickups"
         ],
         "summary": "Update pickup status",
-        "description": "Owner or Administrator. Pickup list also returns a customer\u2019s own requests.",
+        "description": "Owner. Pickup list also returns a customer\u2019s own requests.",
         "security": [
           {
             "bearerAuth": []
@@ -8106,6 +8883,512 @@
             }
           }
         }
+      }
+    },
+    "/agents/general/message": {
+      "post": {
+        "summary": "Limited visitor FAQs and handoff. Customer JWT for private status. Symptom quality gate applies.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "content": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 2000
+                  }
+                },
+                "required": [
+                  "content"
+                ]
+              }
+            }
+          }
+        },
+        "security": [
+          {},
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "400": {
+            "description": "Invalid input"
+          },
+          "403": {
+            "description": "Forbidden"
+          },
+          "503": {
+            "description": "Disabled or unavailable"
+          }
+        }
+      }
+    },
+    "/agents/booking/message": {
+      "post": {
+        "summary": "Start or continue a booking draft. Review the summary before confirming.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "content": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 2000
+                  },
+                  "conversation_id": {
+                    "type": "integer",
+                    "minimum": 1
+                  }
+                },
+                "required": [
+                  "content"
+                ]
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Success"
+          },
+          "400": {
+            "description": "Invalid input"
+          },
+          "403": {
+            "description": "Forbidden"
+          },
+          "503": {
+            "description": "Disabled or unavailable"
+          }
+        }
+      }
+    },
+    "/translate": {
+      "post": {
+        "summary": "Translate an active item or an owned chat message with Google",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "integer",
+                    "minimum": 1
+                  },
+                  "type": {
+                    "type": "string",
+                    "enum": [
+                      "service",
+                      "product",
+                      "chat"
+                    ]
+                  },
+                  "target": {
+                    "type": "string",
+                    "enum": [
+                      "en",
+                      "ur"
+                    ]
+                  }
+                },
+                "required": [
+                  "id",
+                  "type",
+                  "target"
+                ]
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "400": {
+            "description": "Invalid input"
+          },
+          "403": {
+            "description": "Forbidden"
+          },
+          "503": {
+            "description": "Disabled or unavailable"
+          }
+        }
+      }
+    },
+    "/dashboard/user": {
+      "get": {
+        "tags": [
+          "Customers"
+        ],
+        "summary": "Customer dashboard",
+        "description": "Customer only. Own vehicles, bookings, repairs, reminders and recent orders.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response"
+          },
+          "400": {
+            "description": "Invalid input"
+          },
+          "401": {
+            "description": "Login required or token expired"
+          },
+          "403": {
+            "description": "Permission or ownership denied"
+          },
+          "404": {
+            "description": "Record not found"
+          },
+          "409": {
+            "description": "Duplicate, insufficient stock or invalid state transition"
+          }
+        },
+        "operationId": "get_dashboard_customer"
+      }
+    },
+    "/bookings/slots": {
+      "get": {
+        "tags": [
+          "Bookings"
+        ],
+        "summary": "Get available booking time slots for a date and package",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "date",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "example": "2026-12-01"
+            }
+          },
+          {
+            "name": "packageId",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "example": 1
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Available time slots with open bays"
+          }
+        },
+        "operationId": "get_bookings_available_slots"
+      }
+    },
+    "/jobs": {
+      "post": {
+        "tags": [
+          "Jobs"
+        ],
+        "summary": "Create job card",
+        "description": "Owner. One job per active booking.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Successful response"
+          },
+          "400": {
+            "description": "Invalid input"
+          },
+          "401": {
+            "description": "Login required or token expired"
+          },
+          "403": {
+            "description": "Permission or ownership denied"
+          },
+          "404": {
+            "description": "Record not found"
+          },
+          "409": {
+            "description": "Duplicate, insufficient stock or invalid state transition"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "booking_id": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "example": 1
+                  },
+                  "vehicle_id": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "example": 1
+                  },
+                  "complaint_details": {
+                    "type": "string",
+                    "example": "Oil replacement"
+                  },
+                  "priority": {
+                    "type": "string",
+                    "enum": [
+                      "Low",
+                      "Normal",
+                      "High",
+                      "Urgent"
+                    ]
+                  },
+                  "deadline": {
+                    "type": "string",
+                    "format": "date-time"
+                  }
+                },
+                "required": [
+                  "booking_id",
+                  "vehicle_id",
+                  "complaint_details"
+                ]
+              }
+            }
+          }
+        },
+        "operationId": "post_jobs_create"
+      }
+    },
+    "/bookings/{id}/cancel": {
+      "put": {
+        "tags": [
+          "Bookings"
+        ],
+        "summary": "Cancel booking and cancel pending reminders",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Booking cancelled"
+          }
+        },
+        "operationId": "delete_bookings_id",
+        "description": "Owner or owning Customer before job creation."
+      }
+    },
+    "/bookings/assigned": {
+      "get": {
+        "summary": "Assigned bookings and pickup addresses for the current mechanic",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Assigned records"
+          }
+        },
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 1000000
+            }
+          }
+        ]
+      }
+    },
+    "/jobs/{jobId}/availability": {
+      "get": {
+        "summary": "Owner checks workload and bay availability",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "jobId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success"
+          }
+        }
+      }
+    },
+    "/jobs/vehicles/{vehicleId}/history": {
+      "get": {
+        "summary": "Read completed vehicle history",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "vehicleId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 1000000
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Completed jobs for an owned or authorized vehicle"
+          }
+        }
+      }
+    },
+    "/reviews/{id}/visibility": {
+      "put": {
+        "tags": [
+          "Reviews"
+        ],
+        "summary": "Hide or restore review",
+        "description": "Owner only. Set hidden to false to restore.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response"
+          },
+          "400": {
+            "description": "Invalid input"
+          },
+          "401": {
+            "description": "Login required or token expired"
+          },
+          "403": {
+            "description": "Permission or ownership denied"
+          },
+          "404": {
+            "description": "Record not found"
+          },
+          "409": {
+            "description": "Duplicate, insufficient stock or invalid state transition"
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "example": 1
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "hidden"
+                ],
+                "properties": {
+                  "hidden": {
+                    "type": "boolean"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "operationId": "patch_reviews_id_flag"
       }
     }
   },

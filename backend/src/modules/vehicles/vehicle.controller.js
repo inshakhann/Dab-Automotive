@@ -12,7 +12,7 @@ const getMyVehicles = async (req, res, next) => {
       });
     }
 
-    const vehicles = await vehicleService.getVehicles(customer.customer_id);
+    const vehicles = await vehicleService.getVehicles(customer.customer_id,req.pagination);
 
     res.status(200).json({
       success: true,
@@ -170,7 +170,7 @@ const getVehicleHistory = async (req, res, next) => {
       });
     }
 
-    const historyData = await vehicleService.getVehicleMaintenanceHistory(vehicleId);
+    const historyData = await vehicleService.getVehicleMaintenanceHistory(vehicleId,req.pagination);
 
     res.status(200).json({
       success: true,

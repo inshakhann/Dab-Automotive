@@ -2,7 +2,7 @@ const packageService = require("./package.service");
 
 const getAllPackages = async (req, res, next) => {
   try {
-    const packages = await packageService.getAllPackages();
+    const packages = await packageService.getAllPackages(req.query);
 
     res.status(200).json({
       success: true,

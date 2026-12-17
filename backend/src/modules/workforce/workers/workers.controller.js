@@ -12,7 +12,7 @@ const createWorker = async (req, res, next) => {
 
 const getWorkers = async (req, res, next) => {
     try {
-        const workers = await workersService.getWorkers();
+        const workers = await workersService.getWorkers(req.pagination);
         res.status(200).json({ success: true, data: workers });
     } catch (error) {
         return next(error);

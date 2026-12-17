@@ -1,3 +1,5 @@
+Current integration results are in [Deliverable 2](DELIVERABLE_2.md). The checks below describe earlier snapshots through 018.
+
 # Integration verification — 13 December 2026
 
 All five automated check groups passed in an isolated PostgreSQL database. Syntax passed and Node reported 53 passes (12 unit/provider, 20 integration, 9 booking/customer and 12 team, including two parent containers), with no failures or skips. The release checks used simulated delivery and sent no further messages.

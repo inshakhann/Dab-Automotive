@@ -11,19 +11,19 @@ const router = express.Router();
 
 router.use(authenticate);
 
-router.post("/estimate", estimatePickupValidation, validate, pickupController.estimatePickup);
-router.post("/", createPickupValidation, validate, pickupController.createPickupRequest);
+router.post("/estimate", require("../../middleware/allow-roles")("customer"), estimatePickupValidation, validate, pickupController.estimatePickup);
+router.post("/", require("../../middleware/allow-roles")("customer"), createPickupValidation, validate, pickupController.createPickupRequest);
 
 const staff=require('../../middleware/allow-roles')('owner','administrator');
 const {param,body}=require('express-validator');
 const {transaction,audit}=require('../../common/database');
 const {httpError}=require('../../common/errors');
-router.get('/',async(req,res,next)=>{try{
+router.get('/',require('../../middleware/allow-roles')('owner','administrator','customer'),async(req,res,next)=>{try{
  const all=['owner','administrator'].includes(req.user.role);
- const result=await require('../../config/db').query('SELECT p.* FROM pickup_requests p JOIN customers c ON c.customer_id=p.customer_id WHERE $1::boolean OR c.user_id=$2 ORDER BY p.pickup_id DESC LIMIT 100',[all,req.user.id]);
+ const result=await require('../../config/db').query('SELECT p.* FROM pickup_requests p JOIN customers c ON c.customer_id=p.customer_id WHERE $1::boolean OR c.user_id=$2 ORDER BY p.pickup_id DESC LIMIT $3 OFFSET $4',[all,req.user.id,req.pagination.limit,req.pagination.offset]);
  res.json({success:true,data:result.rows});
 }catch(e){next(e);}});
-router.put('/:id/status',staff,param('id').isInt({min:1}).toInt(),body('status').isIn(['confirmed','picked_up','cancelled']),validate,async(req,res,next)=>{try{
+router.put('/:id/status',require('../../middleware/allow-roles')('owner'),param('id').isInt({min:1}).toInt(),body('status').isIn(['confirmed','picked_up','cancelled']),validate,async(req,res,next)=>{try{
  const data=await transaction(async c=>{
  // Lock booking/job before pickup to use the same order as invoice completion.
  const target=(await c.query('SELECT booking_id FROM pickup_requests WHERE pickup_id=$1',[req.params.id])).rows[0];

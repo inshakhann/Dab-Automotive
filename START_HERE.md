@@ -2,6 +2,10 @@
 
 This folder combines the uploaded team source snapshots. It does not change your GitHub branches or your existing database. Use this extracted folder for the first verification run. Keep your original project and `.env` as a backup.
 
+## Integration branch
+
+Use the [Deliverable 2 checklist and setup notes](backend/docs/DELIVERABLE_2.md) for migrations 019 and 020, the updated API, test results and release limits. The optional ADB demo is separate. Leave it stopped.
+
 ## 1. Install and prepare
 
 Use Node.js 22 or newer and a running PostgreSQL server. Open this folder in VS Code. In its terminal, run each command separately:

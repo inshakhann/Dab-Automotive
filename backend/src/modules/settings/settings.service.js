@@ -129,10 +129,10 @@ async function updateSettings(actorId, values) {
   });
 }
 // Server-only accessor for teammates' adapters. Never mount this function as an HTTP endpoint.
-async function getSetting(key) {
+async function getSetting(key,client) {
   if (!Object.prototype.hasOwnProperty.call(catalog, key))
     throw new Error("Unknown setting key.");
-  const row = await repository.find(key);
+  const row = await repository.find(key,client);
   if (!row) return catalog[key].default;
   if (catalog[key].type === "secret")
     return row.encrypted_value ? decryptSecret(key, row.encrypted_value) : null;

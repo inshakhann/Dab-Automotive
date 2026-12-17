@@ -54,6 +54,37 @@ app.use(
 );
 const authenticate = require('./middleware/authenticate');
 const allowRoles = require('./middleware/allow-roles');
+app.use('/api/translate',require('./modules/translate.routes'));
+app.get([
+  "/api/vehicles",
+  "/api/vehicles/:vehicleId/history",
+  "/api/services",
+  "/api/bays",
+  "/api/packages",
+  "/api/bookings",
+  "/api/bookings/admin",
+  "/api/bookings/assigned",
+  "/api/pickups",
+  "/api/workers",
+  "/api/jobs/assigned",
+  "/api/jobs/assigned/:workerId",
+  "/api/jobs/vehicles/:vehicleId/history",
+  "/api/inventory/parts",
+  "/api/inventory/requisitions",
+  "/api/inventory/transactions",
+  "/api/store/categories",
+  "/api/store/products",
+  "/api/store/orders",
+  "/api/reviews",
+  "/api/notifications",
+  "/api/agents/conversations",
+  "/api/agents/conversations/:id",
+  "/api/agents/reminders",
+  "/api/workforce/jobs/assigned",
+  "/api/workforce/jobs/assigned/:workerId",
+  "/api/workforce/jobs/vehicles/:vehicleId/history",
+  "/api/workforce/workers"
+],require('./middleware/pagination'));
 app.use("/api/services", require("./modules/services/service.routes"));
 app.use("/api/packages", require("./modules/packages/package.routes"));
 app.use("/api/bays", require("./modules/bays/bay.routes"));
@@ -87,7 +118,7 @@ app.get('/uploads/:filename',authenticate,async(req,res,next)=>{
 
 app.use('/api/inventory',require('./modules/inventory/inventory.routes'));
 app.use('/api/store',require('./modules/store/store.routes'));
-app.get('/api/dashboard/inventory',authenticate,allowRoles('owner','administrator','store_manager'),async(req,res,next)=>{try{res.json({success:true,data:await require('./modules/inventory/inventory.service').dashboard()});}catch(e){next(e);}});
+app.get('/api/dashboard/inventory',authenticate,allowRoles('store_manager'),async(req,res,next)=>{try{res.json({success:true,data:await require('./modules/inventory/inventory.service').dashboard()});}catch(e){next(e);}});
 // Handle URLs that do not exist.
 app.use((req, res) => {
   res.status(404).json({

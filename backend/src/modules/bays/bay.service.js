@@ -1,6 +1,6 @@
 const bayRepo = require("./bay.repository");
 
-const getAllBays = () => bayRepo.findAll();
+const getAllBays = page => bayRepo.findAll(page);
 const createBay = (name, description) => bayRepo.insertBay(name, description);
 
 module.exports = {

@@ -4,7 +4,7 @@ const id = value => { const n=Number(value); if(!Number.isInteger(n)||n<1||n>214
 async function canAccessJob(user, jobId) {
  const {rows} = await pool.query(`SELECT j.id,c.user_id,w.user_id AS mechanic_user_id FROM job_cards j JOIN vehicles v ON v.vehicle_id=j.vehicle_id JOIN customers c ON c.customer_id=v.customer_id LEFT JOIN workers w ON w.id=j.assigned_worker_id WHERE j.id=$1`,[id(jobId)]);
  if(!rows.length) throw httpError(404,'Job not found.');
- if(['owner','administrator'].includes(user.role)||rows[0].user_id===user.id||(user.role==='mechanic'&&rows[0].mechanic_user_id===user.id)) return;
+ if(['owner','administrator'].includes(user.role)||(user.role==='customer'&&rows[0].user_id===user.id)||(user.role==='mechanic'&&rows[0].mechanic_user_id===user.id)) return;
  throw httpError(403,'You cannot access this job.');
 }
 const jobAccess = async(req,res,next)=>{try {await canAccessJob(req.user,req.params.jobId);next();}catch(e){next(e);}};

@@ -8,7 +8,7 @@ const {
 
 const router = express.Router();
 const authenticate = require('../../middleware/authenticate');
-const staff = require('../../middleware/allow-roles')('owner','administrator');
+const staff = require('../../middleware/allow-roles')('owner');
 
 router.get("/", serviceController.getAllServices);
 router.get("/:id", serviceIdValidation, validate, serviceController.getServiceById);
