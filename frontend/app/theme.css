@@ -1,0 +1,203 @@
+@import "tailwindcss";
+@theme {
+  --color-canvas: #0B0B10;
+  --color-panel: #141419;
+  --color-raised: #1E1E26;
+  --color-hover: #272732;
+  --color-accent: #FFD426;
+  --color-light: #FFE471;
+  --color-pressed: #EABA00;
+  --color-ink: #101014;
+  --color-primary: #F8F8FB;
+  --color-secondary: #C9CAD4;
+  --color-muted: #A3A5B5;
+  --color-divider: #353540;
+  --color-control: #77798A;
+  --color-success: #57E6A5;
+  --color-danger: #FF8791;
+  --color-warning: #FFB762;
+  --color-info: #89C5FF;
+  --spacing-unit: 8px;
+  --radius-card: 16px;
+  --radius-control: 12px;
+  --container-dab: 1440px;
+}
+@theme inline {
+  --font-display: var(--jakarta), sans-serif;
+  --font-sans: var(--inter), sans-serif;
+  --font-mono: var(--jetbrains), monospace;
+}
+:root {
+  color-scheme: dark;
+  --glass: color-mix(in srgb, var(--color-panel) 94%, transparent);
+  --overlay: color-mix(in srgb, var(--color-canvas) 90%, transparent);
+  --yellow-border: 2px solid var(--color-accent);
+  --yellow-glow: 0 0 16px
+    color-mix(in srgb, var(--color-accent) 20%, transparent);
+}
+@utility bg-glass {
+  background: var(--glass);
+  backdrop-filter: blur(16px);
+}
+@utility yellow-glow {
+  box-shadow: var(--yellow-glow);
+}
+@utility yellow-border {
+  outline: var(--yellow-border);
+  outline-offset: 4px;
+}
+@layer base {
+  html {
+    scroll-padding-top: 96px;
+  }
+  body {
+    background: var(--color-canvas);
+    color: var(--color-primary);
+    font:
+      400 16px/24px var(--inter),
+      sans-serif;
+  }
+  :focus-visible {
+    @apply yellow-border;
+  }
+  button:not(:disabled),
+  summary {
+    cursor: pointer;
+  }
+  button:disabled {
+    cursor: not-allowed;
+  }
+  svg {
+    flex-shrink: 0;
+  }
+  :is(button, a, input, select) {
+    touch-action: manipulation;
+  }
+  h1,
+  h2,
+  h3,
+  h4 {
+    font-family: var(--jakarta), sans-serif;
+    letter-spacing: -0.035em;
+  }
+}
+@layer components {
+  .hero-title,
+  .h1,
+  .h2,
+  .h3,
+  .h4,
+  .kpi {
+    font-family: var(--jakarta), sans-serif;
+    font-weight: 700;
+    letter-spacing: -0.035em;
+  }
+  .hero-title {
+    font-size: 56px;
+    line-height: 64px;
+    font-weight: 800;
+  }
+  .h1 {
+    font-size: 40px;
+    line-height: 48px;
+    font-weight: 800;
+  }
+  .h2,
+  .kpi {
+    font-size: 32px;
+    line-height: 40px;
+  }
+  .kpi {
+    font-weight: 800;
+    font-variant-numeric: tabular-nums;
+  }
+  .h3 {
+    font-size: 24px;
+    line-height: 32px;
+  }
+  .h4 {
+    font-size: 20px;
+    line-height: 28px;
+  }
+  .body-lg {
+    font: 400 18px/28px var(--inter);
+  }
+  .body,
+  .input-text {
+    font: 400 16px/24px var(--inter);
+  }
+  .body-sm,
+  .footer-link,
+  .table-cell {
+    font: 400 14px/20px var(--inter);
+  }
+  .caption {
+    font: 500 12px/16px var(--inter);
+  }
+  .nav-link,
+  .inline-link,
+  .form-label {
+    font: 600 14px/20px var(--inter);
+  }
+  .inline-link {
+    color: var(--color-accent);
+    text-decoration: underline;
+    text-underline-offset: 4px;
+  }
+  .footer-heading,
+  .button-text {
+    font: 700 14px/20px var(--inter);
+  }
+  .table-head {
+    font: 700 12px/16px var(--inter);
+  }
+  .tech-code,
+  .job-id,
+  .sku,
+  .plate {
+    font: 500 14px/20px var(--jetbrains);
+  }
+  .otp {
+    font: 700 24px/32px var(--jetbrains);
+    letter-spacing: 0.18em;
+  }
+  @media (max-width: 767px) {
+    .hero-title {
+      font-size: 36px;
+      line-height: 44px;
+    }
+    .h1 {
+      font-size: 32px;
+      line-height: 40px;
+    }
+  }
+}
+@keyframes ping {
+  0% {
+    transform: scale(1);
+    opacity: 0.7;
+  }
+  100% {
+    transform: scale(2.4);
+    opacity: 0;
+  }
+}
+@keyframes shimmer {
+  to {
+    background-position: -200% 0;
+  }
+}
+@keyframes route-flow {
+  to {
+    stroke-dashoffset: -32;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition: none !important;
+    scroll-behavior: auto !important;
+  }
+}

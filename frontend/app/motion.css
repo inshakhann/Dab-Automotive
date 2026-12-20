@@ -1,0 +1,357 @@
+/* Shared motion and data surfaces. All colors come from the approved theme. */
+@layer components {
+  .staff-header {
+    background: var(--glass);
+    backdrop-filter: blur(16px);
+  }
+  .public-row nav button {
+    min-width: 44px;
+  }
+  .public-row nav button:focus-visible {
+    outline-offset: 4px;
+  }
+  .rail-link {
+    white-space: nowrap;
+  }
+  :is(.action, .chip, .pill) {
+    transition:
+      background-color 0.18s,
+      translate 0.18s,
+      transform 0.18s,
+      color 0.18s,
+      box-shadow 0.18s;
+  }
+  .rail-link[aria-current] svg {
+    filter: drop-shadow(0 0 8px #ffd42633);
+  }
+  .rail-account {
+    min-height: 64px;
+  }
+  .rail nav {
+    overflow-x: clip;
+  }
+  .rail nav:focus-visible {
+    box-shadow: inset 0 0 0 2px var(--color-accent);
+  }
+  .card {
+    background:
+      linear-gradient(135deg, #ffffff04, transparent 55%), var(--color-panel);
+    transition:
+      border-color 0.18s ease,
+      box-shadow 0.18s ease,
+      translate 0.18s ease;
+  }
+  .card:focus-within {
+    border-color: var(--color-control);
+  }
+  .app-main .table-frame {
+    min-width: 0;
+    width: 100%;
+  }
+  .app-main .records-table {
+    overflow-wrap: normal;
+  }
+  .app-main .records-table td {
+    min-width: 88px;
+    overflow-wrap: anywhere;
+  }
+  .app-main .record-info {
+    width: 100%;
+  }
+  .app-main .facts dd.tech-code {
+    font: 500 14px/20px var(--jetbrains);
+  }
+  .metric-wrap {
+    min-width: 0;
+  }
+  .metric {
+    height: 100%;
+    display: grid;
+    gap: 8px;
+    align-content: start;
+    position: relative;
+    background:
+      radial-gradient(ellipse at 100% 0%, #ffd4260d, transparent 65%),
+      var(--color-panel);
+  }
+  .metric-label {
+    color: var(--color-secondary);
+    font: 600 14px/20px var(--inter);
+    display: flex;
+    gap: 8px;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .metric svg,
+  .sample-heading h2 span {
+    color: var(--color-accent);
+  }
+  .counter {
+    font-variant-numeric: tabular-nums;
+    overflow-wrap: anywhere;
+  }
+  .metric-trend {
+    width: 100%;
+    height: 48px;
+  }
+  .sample-board,
+  .sample-metrics {
+    display: grid;
+    gap: 24px;
+    min-width: 0;
+  }
+  .sample-board {
+    container-type: inline-size;
+  }
+  .sample-heading {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  .sample-heading .eyebrow {
+    color: var(--color-accent);
+  }
+  .sample-metrics {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .sample-metrics > :nth-child(2) .metric-trend {
+    color: var(--color-success);
+  }
+  .sample-metrics > :nth-child(3) .metric-trend {
+    color: var(--color-info);
+  }
+  .table-frame {
+    max-width: 100%;
+    overflow-x: auto;
+    border-radius: 12px;
+  }
+  .records-table {
+    width: 100%;
+    text-align: start;
+    font: 400 14px/20px var(--inter);
+  }
+  .records-table :is(th, td) {
+    padding: 12px 16px;
+    text-align: start;
+  }
+  .records-table th {
+    background: var(--color-raised);
+    color: var(--color-secondary);
+  }
+  .records-table td {
+    border-bottom: 1px solid var(--color-divider);
+  }
+  .records-table :is(th, td):last-child {
+    text-align: end;
+  }
+  .records-table tr {
+    transition: background-color 0.18s ease;
+  }
+  .records-table tbody tr:is(:hover, :focus-within) {
+    background: var(--color-raised);
+  }
+  .status > span {
+    flex: none;
+  }
+  .status[data-live="true"] > span {
+    box-shadow: 0 0 12px #57e6a559;
+  }
+  .record-identity,
+  .queue-card .record-info,
+  .record-detail {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    font-weight: 600;
+  }
+  .record-identity {
+    width: fit-content;
+  }
+  .record-identity small {
+    display: block;
+    color: var(--color-muted);
+  }
+  .vehicle-icon {
+    display: grid;
+    place-items: center;
+    background: var(--color-raised);
+    color: var(--color-accent);
+    border: 1px solid var(--color-divider);
+    border-radius: 12px;
+    width: 44px;
+    height: 44px;
+  }
+  .record-detail {
+    min-height: 296px;
+    align-items: start;
+    flex-direction: column;
+    justify-content: space-between;
+    gap: 24px;
+  }
+  .record-detail .record-identity {
+    font: 700 24px/32px var(--jakarta);
+  }
+  .record-detail .vehicle-icon {
+    width: 64px;
+    height: 64px;
+    background: var(--color-accent);
+    color: var(--color-ink);
+  }
+  .queue-card .record-info {
+    width: 100%;
+    flex-wrap: wrap;
+    padding: 16px;
+    border-radius: 12px;
+    background: var(--color-raised);
+  }
+  .queue-card .record-info h3 {
+    margin-inline-end: auto;
+  }
+  .slide {
+    isolation: isolate;
+  }
+  .slide .thumb {
+    z-index: 1;
+    border-radius: 12px;
+  }
+  .slide[data-dragging="true"] .thumb {
+    box-shadow: var(--yellow-glow);
+    cursor: grabbing;
+  }
+  .slide[data-dragging="true"] .chevrons {
+    visibility: hidden;
+  }
+  .slide:not(:disabled):is(:hover, :focus-visible) {
+    border-color: var(--color-accent);
+  }
+  .skeleton > div {
+    padding: 12px;
+    display: grid;
+    align-items: center;
+    grid-template-columns: 2fr 1fr 1fr;
+    gap: 16px;
+  }
+  .skeleton > div span {
+    height: 12px;
+    border-radius: 8px;
+    background: #ffffff0a;
+  }
+  .skeleton.products > div {
+    grid-template-columns: 1fr;
+  }
+  .skeleton.products span:first-child {
+    height: 96px;
+  }
+  .skeleton.products span:last-child {
+    width: 60%;
+  }
+  .dialog-inner {
+    overflow-wrap: anywhere;
+  }
+  dialog::backdrop {
+    backdrop-filter: blur(8px);
+  }
+  .app-main :is(button, a.jump, summary),
+  .library summary {
+    min-height: 44px;
+    min-width: 44px;
+  }
+  @container (max-width: 610px) {
+    .sample-metrics {
+      grid-template-columns: 1fr;
+    }
+    .sample-metrics .metric {
+      grid-template-columns: minmax(0, 1fr) 32%;
+    }
+    .sample-metrics .metric-label {
+      grid-column: 1;
+    }
+    .metric-trend {
+      grid-column: 2;
+      grid-row: 1/3;
+      align-self: center;
+    }
+    .records-table :is(th, td) {
+      padding: 12px 8px;
+    }
+    .record-identity .vehicle-icon {
+      display: none;
+    }
+    .queue-card .record-info {
+      flex-direction: column;
+      align-items: start;
+    }
+  }
+  @container (max-width: 460px) {
+    .queue-card .records-table thead {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+    }
+    .queue-card .records-table tr {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto auto;
+      align-items: center;
+      border-top: 1px solid var(--color-divider);
+      padding: 8px 0;
+    }
+    .queue-card .records-table td {
+      padding: 4px 8px;
+      border: none;
+    }
+    .queue-card td:first-child {
+      grid-column: 1/3;
+    }
+    .queue-card td:last-child {
+      grid-area: 1/3/3/4;
+    }
+    .queue-card td:nth-child(2)::before {
+      content: "Bay ";
+      color: var(--color-muted);
+    }
+    .queue-card td:nth-child(3) {
+      justify-self: end;
+    }
+    .queue-card .record-identity {
+      overflow-wrap: anywhere;
+    }
+    .queue-card .card-title {
+      flex-wrap: wrap;
+    }
+  }
+  @media (hover: hover) and (prefers-reduced-motion: no-preference) {
+    :is(a.card, .action, .chip, .pill):not(:disabled):hover {
+      translate: 0 -2px;
+    }
+    a.card:hover {
+      border-color: var(--color-accent);
+      box-shadow: var(--yellow-glow);
+    }
+    :is(.action[data-variant="primary"], .chip[aria-pressed="true"]):not(
+        :disabled
+      ):hover {
+      box-shadow: var(--yellow-glow);
+    }
+    :is(a.card, .action, .chip, .pill):not(:disabled):active {
+      translate: 0 1px;
+      box-shadow: none;
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    [data-reveal],
+    .dialog-inner {
+      opacity: 1 !important;
+      transform: none !important;
+    }
+    .metric-trend path {
+      stroke-dasharray: none !important;
+    }
+    :is(.action, .pill, .chip):active {
+      transform: none !important;
+    }
+  }
+}
