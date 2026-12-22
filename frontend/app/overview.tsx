@@ -1,0 +1,238 @@
+import {Word} from "../lib/language";
+import { Facts, Link, money, when, type Row } from "./ui";
+import { Button } from "../components/controls";
+import { ArrowUpRight, Printer } from "lucide-react";
+type Tile = [string, number | string | null | undefined, string];
+function Tiles({ items }: { items: Tile[] }) {
+  return (
+    <div className="metrics">
+      {items.map(([name, value, to]) => (
+        <a href={"/?view=" + to} key={name} className="card">
+          <span>
+            {name}
+            <ArrowUpRight size={18} />
+          </span>
+          <strong>{value ?? "Unavailable"}</strong>
+        </a>
+      ))}
+    </div>
+  );
+}
+function Feed({
+  name,
+  items = [],
+  to,
+  detail = false,
+}: {
+  name: string;
+  items?: Row[];
+  to: string;
+  detail?: boolean;
+}) {
+  return (
+    <section className="card stack">
+      <h2 className="h3">{name}</h2>
+      {items.length ? (
+        items.map((v, i) => (
+          <a
+            key={i}
+            className="activity"
+            href={"/?view=" + to + (detail && v.id ? "&id=" + v.id : "")}
+          >
+            <div>
+              <b>
+                {v.title ||
+                  v.service_type ||
+                  v.booking_reference ||
+                  v.order_number ||
+                  v.plate_no ||
+                  v.name ||
+                  v.type ||
+                  v.complaint_details ||
+                  "Record #" + v.id}
+              </b>
+              <p>
+                {v.message ||
+                  v.complaint_details ||
+                  v.sku ||
+                  v.package_name ||
+                  v.make ||
+                  v.notes ||
+                  (v.quantity && "Quantity " + v.quantity)}
+              </p>
+            </div>
+            <div>
+              <strong>
+                {v.progress_stage ||
+                  v.status ||
+                  (v.web_qty != null
+                    ? "Web " + v.web_qty + " · Workshop " + v.workshop_qty
+                    : "")}
+              </strong>
+              <p>
+                {v.start_time
+                  ? when(v.start_time)
+                  : v.total_amount
+                    ? money(v.total_amount)
+                    : v.due_date?.slice(0, 10) ||
+                      (v.created_at && when(v.created_at))}
+              </p>
+            </div>
+          </a>
+        ))
+      ) : (
+        <p><Word>No records to show.</Word></p>
+      )}
+      <Link to={to}><Word>View all</Word></Link>
+    </section>
+  );
+}
+export function GarageOverview({ data: d }: { data: Row }) {
+  return (
+    <>
+      <Tiles
+        items={[
+          ["Vehicles", d.stats.registeredVehiclesCount, "vehicles"],
+          ["Active bookings", d.stats.activeBookingsCount, "myBookings"],
+          ["Repairs", d.repairs.length, "jobs"],
+          ["Unread alerts", d.stats.unreadNotifications, "notifications"],
+        ]}
+      />
+      <div className="records">
+        <Feed name="Repairs in progress" items={d.repairs} to="jobs" detail />
+        <Feed name="Appointments" items={d.activeBookings} to="myBookings" />
+        <Feed name="Recent orders" items={d.orders} to="myOrders" detail />
+        <Feed
+          name="Service reminders"
+          items={d.upcomingReminders}
+          to="reminders"
+        />
+        <Feed
+          name="Notifications"
+          items={d.recentNotifications}
+          to="notifications"
+        />
+      </div>
+    </>
+  );
+}
+export function ShiftOverview({ data: d }: { data: Row }) {
+  return (
+    <>
+      <Tiles
+        items={[
+          ["Today's jobs", d.activeJobs?.length, "assigned"],
+          ["Other active jobs", d.otherActiveJobs?.length, "assigned"],
+          ["Pending requests", d.pendingRequisitions?.length, "requests"],
+        ]}
+      />
+      <div className="records">
+        <Feed
+          name="Unread notifications"
+          items={d.notifications}
+          to="notifications"
+        />
+        <Feed name="Today's work" items={d.activeJobs} to="assigned" detail />
+        <Feed
+          name="Other assignments"
+          items={d.otherActiveJobs}
+          to="assigned"
+          detail
+        />
+        <Feed
+          name="Pending parts"
+          items={d.pendingRequisitions}
+          to="requests"
+        />
+      </div>
+      <section className="card stack">
+        <h2 className="h3"><Word>Today's attendance</Word></h2>
+        <Facts data={d.todayAttendance || "No attendance yet"} />
+      </section>
+    </>
+  );
+}
+export function StockOverview({ data: d }: { data: Row }) {
+  return (
+    <>
+      <Tiles
+        items={[
+          ["Low stock", d.low_stock_count, "inventory"],
+          ["Reserved units", d.reserved_stock, "inventory"],
+          ["Pending requests", d.pending_requisitions, "requests"],
+          ["New orders", d.pending_orders, "orders"],
+        ]}
+      />
+      <div className="records">
+        <Feed name="Reorder soon" items={d.low_stock} to="inventory" />
+        <Feed
+          name="Stock movements"
+          items={d.recent_transactions}
+          to="transactions"
+        />
+      </div>
+    </>
+  );
+}
+export function Finance({ data: d }: { data: Row }) {
+  const r = d.financial || d,
+    amount = (value: number | null) =>
+      value == null ? "Unavailable" : money(value);
+  return (
+    <section className="stack finance">
+      <h2 className="h2"><Word>Profit & loss</Word></h2>
+      <p>
+        Payments received less recorded expenses · {r.period.start_date} –{" "}
+        {r.period.end_date} UTC
+      </p>
+      {!r.complete && (
+        <p role="alert">
+          Some revenue sources are unavailable. Totals are incomplete.
+        </p>
+      )}
+      <Tiles
+        items={[
+          ["Revenue", amount(r.revenue), "reports"],
+          ["Expenses", amount(r.expenses.total), "expenses"],
+          ["Net result", amount(r.net_profit_loss), "reports"],
+        ]}
+      />
+      <div className="records">
+        {Object.entries(r.revenue_sources as Record<string, Row>).map(
+          ([name, source]) => (
+            <article className="card stack" key={name}>
+              <h3 className="h3 capitalize">{name}</h3>
+              <strong>
+                {source.available ? amount(source.total) : "Unavailable"}
+              </strong>
+              <Link to={name === "store" ? "orders" : "invoices"}>
+                Payment records
+              </Link>
+            </article>
+          ),
+        )}
+      </div>
+      <section className="card stack">
+        <h3 className="h3">Expenses</h3>
+        <Facts data={r.expenses} />
+      </section>
+      {d.operations && (
+        <section className="card stack">
+          <h3 className="h3"><Word>Operations</Word></h3>
+          <Facts data={d.operations} />
+        </section>
+      )}
+      {d.administration && (
+        <section className="card stack">
+          <h3 className="h3">Administration</h3>
+          <Facts data={d.administration} />
+          <Facts data={d.health} />
+        </section>
+      )}
+      <Button variant="outline" onClick={() => window.print()}>
+        <Printer size={18} />
+        Print report
+      </Button>
+    </section>
+  );
+}

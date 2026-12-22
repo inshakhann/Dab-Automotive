@@ -3,7 +3,7 @@ require("dotenv").config();
 
 const app = require("./app");
 const pool = require("./config/db");
-const { startReminderScheduler } = require("./services/reminder.service");
+const { startReminderScheduler } = require("./modules/reminders/reminder.service");
 
 const PORT = Number(process.env.PORT) || 5000;
 

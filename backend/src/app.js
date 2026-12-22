@@ -12,6 +12,7 @@ const bookingRoutes = require("./modules/bookings/booking.routes");
 const customerRoutes = require("./modules/customers/customer.routes");
 const vehicleRoutes = require("./modules/vehicles/vehicle.routes");
 const pickupRoutes = require("./modules/pickups/pickup.routes");
+const reminderAgentRoutes = require("./modules/reminders/reminder.agent.routes");
 
 const app = express();
 
@@ -35,6 +36,7 @@ app.use("/api/bookings", bookingRoutes);
 app.use("/api/customers", customerRoutes);
 app.use("/api/vehicles", vehicleRoutes);
 app.use("/api/pickups", pickupRoutes);
+app.use("/api/agents/reminders", reminderAgentRoutes);
 
 app.use((req, res) => {
   res.status(404).json({
