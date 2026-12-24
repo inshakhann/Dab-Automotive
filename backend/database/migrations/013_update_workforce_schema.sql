@@ -61,7 +61,10 @@ ALTER TABLE job_photos
 DO $$
 BEGIN
     IF NOT EXISTS (
-        SELECT 1 FROM pg_constraint WHERE conname = 'invoices_job_card_unique'
+        SELECT 1
+        FROM pg_constraint
+        WHERE conname = 'invoices_job_card_unique'
+          AND conrelid = 'invoices'::regclass
     ) THEN
         ALTER TABLE invoices ADD CONSTRAINT invoices_job_card_unique UNIQUE (job_card_id);
     END IF;

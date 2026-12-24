@@ -1,0 +1,63 @@
+name: Backend CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  backend:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend
+    services:
+      postgres:
+        image: postgres:19
+        env:
+          POSTGRES_DB: dab_automotive_test
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd="pg_isready -U postgres -d dab_automotive_test"
+          --health-interval=10s
+          --health-timeout=5s
+          --health-retries=10
+    env:
+      NODE_ENV: test
+      PGHOST: 127.0.0.1
+      PGPORT: "5432"
+      PGDATABASE: dab_automotive_test
+      PGUSER: postgres
+      PGPASSWORD: postgres
+      TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/dab_automotive_test
+      JWT_SECRET: ci-only-jwt-secret-that-is-at-least-32-bytes
+      OTP_SECRET: ci-only-otp-secret-that-is-at-least-32-bytes
+      SETTINGS_ENCRYPTION_KEY: "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
+      MAIL_MODE: test
+      REMINDERS_ENABLED: "false"
+      WHATSAPP_ENABLED: "false"
+      VOICE_CALL_ENABLED: "false"
+      GENERAL_AI_QUALITY_APPROVED: "false"
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: backend/package-lock.json
+
+      - run: npm ci
+      - run: npm run check
+      - run: npm test
+      - run: npm run migrate
+      - run: npm run test:integration
+      - run: npm run test:talha
+      - run: npm run test:team
+      - run: docker build -t dab-automotive-backend:ci .
