@@ -44,7 +44,6 @@ import { Button, Dialog } from "./controls";
 import { Avatar } from "./media";
 
 type Props = {
-  available?: (entry: Item) => boolean;
   active: Destination;
   onNavigate: (entry: Item) => void;
   children: ReactNode;
@@ -108,7 +107,6 @@ function Choices({
 }
 
 export function PublicShell({
-  available = () => true,
   role,
   active,
   onNavigate,
@@ -116,7 +114,7 @@ export function PublicShell({
   onSwitch,
 }: Props & { role: Role }) {
   const [menu, setMenu] = useState<"account" | "menu">();
-  const links = publicItems(role).filter(available);
+  const links = publicItems(role);
   const choose = (entry: Item) => {
     setMenu(undefined);
     onNavigate(entry);
@@ -172,10 +170,7 @@ export function PublicShell({
           onClose={() => setMenu(undefined)}
         >
           <Choices
-            items={[
-              ...(menu === "menu" ? links : []),
-              ...accountItems(role).filter(available),
-            ]}
+            items={[...(menu === "menu" ? links : []), ...accountItems(role)]}
             onChoose={choose}
           />
           {staff(role) && onSwitch && (
@@ -196,7 +191,6 @@ export function PublicShell({
 }
 
 export function StaffShell({
-  available = () => true,
   role,
   active,
   unread,
@@ -209,13 +203,8 @@ export function StaffShell({
   const [dialog, setDialog] = useState<"menu" | "search" | "account">();
   const [query, setQuery] = useState("");
   const tr = useTranslate();
-  const sections = groups(role)
-    .map((s) => ({ ...s, items: s.items.filter(available) }))
-    .filter((s) => s.items.length);
-  const choices = [
-    ...sections.flatMap((s) => s.items),
-    ...accountItems(role).filter(available),
-  ];
+  const sections = groups(role);
+  const choices = [...sections.flatMap((s) => s.items), ...accountItems(role)];
   const results = choices.filter((i) =>
     (i.name + " " + tr(i.name))
       .toLowerCase()
@@ -344,20 +333,18 @@ export function StaffShell({
               <Command size={14} />
             </kbd>
           </button>
-          {available(item("notifications")) && (
-            <Button
-              className="bell"
-              variant="icon"
-              aria-label={
-                "Notifications" +
-                (unread === undefined ? "" : ", " + unread + " unread")
-              }
-              onClick={() => choose(item("notifications"))}
-            >
-              <Bell size={22} />
-              {!!unread && <span>{unread > 99 ? "99+" : unread}</span>}
-            </Button>
-          )}
+          <Button
+            className="bell"
+            variant="icon"
+            aria-label={
+              "Notifications" +
+              (unread === undefined ? "" : ", " + unread + " unread")
+            }
+            onClick={() => choose(item("notifications"))}
+          >
+            <Bell size={22} />
+            {!!unread && <span>{unread > 99 ? "99+" : unread}</span>}
+          </Button>
         </header>
         {children}
       </div>
@@ -396,10 +383,7 @@ export function StaffShell({
           ) : (
             <>
               {dialog === "menu" && links(false)}
-              <Choices
-                items={accountItems(role).filter(available)}
-                onChoose={choose}
-              />
+              <Choices items={accountItems(role)} onChoose={choose} />
               {onSwitch && (
                 <Button
                   variant="outline"

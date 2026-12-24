@@ -77,8 +77,11 @@ test("OpenAPI document validates the unified core API documentation", async () =
       (count, path) => count + Object.keys(path).length,
       0,
     ),
-    135,
+    145,
   );
+  const corrections = spec.paths["/workshop/jobs/{id}/corrections"];
+  assert.ok(corrections.get && corrections.post);
+  assert.equal(corrections.delete, undefined);
 });
 
 test("local setup preserves existing secrets and database credentials", () => {

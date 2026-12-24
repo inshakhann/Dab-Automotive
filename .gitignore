@@ -13,3 +13,12 @@ coverage/
 *.log
 *.sqlite
 *.db
+
+# Local exports, database backups and browser pairing sessions
+*.zip
+*.dump
+*.backup
+*.lnk
+Logins.txt
+.wwebjs_auth/
+.wwebjs_cache/

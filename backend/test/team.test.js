@@ -51,6 +51,13 @@ test('Combined team workflows',async t=>{
    await api('GET','/api/reviews/insights',manager);
    await api('PUT','/api/reviews/1/flag',customer,{reason:'Test'},403);
    await api('GET','/api/audit-logs',owner,undefined,403);
+   assert.equal((await api('GET','/api/workshop/capacity')).data.total,1);
+   const spare=(await api('POST','/api/services',owner,{name:'Unused service',price:33,duration:20},201)).data;
+   await api('DELETE','/api/services/'+spare.service_id,admin,undefined,403);
+   await api('DELETE','/api/services/'+service.service_id,owner,undefined,409);
+   await api('DELETE','/api/services/'+spare.service_id,owner);
+   await api('GET','/api/services/'+spare.service_id,null,undefined,404);
+   await api('POST','/api/packages',owner,{name:'Disabled service',price:100,duration:30,serviceIds:[spare.service_id]},400);
    const temp=(await api('POST','/api/packages',owner,{name:'Extra package',price:123,duration:50,serviceIds:[service.service_id]},201)).data;
    await api('PUT','/api/packages/'+temp.package_id,owner,{name:'Updated',price:222,duration:50,serviceIds:[service.service_id]});
    await api('DELETE','/api/packages/'+temp.package_id,owner);
@@ -59,10 +66,11 @@ test('Combined team workflows',async t=>{
    await api('GET','/api/vehicles',manager,undefined,403);
    await api('GET','/api/store/cart',null,undefined,401);
   });
-  const future=new Date(Date.now()+7*86400000).toISOString();
+  const future=new Date(Date.now()+7*86400000).toISOString().slice(0,10)+'T18:00:00+05:00';
   await t.test('concurrent bookings cannot occupy the same bay; reminders and ownership work',async()=>{
    const cid=(await db.query('SELECT customer_id FROM customers WHERE user_id=$1',[customer.id])).rows[0].customer_id;
    const svc=require('../src/modules/bookings/booking.service');
+   await assert.rejects(svc.createBooking(cid,vehicle.vehicle_id,pkg.package_id,future.replace('18:00','18:01')),/within/);
    const results=await Promise.allSettled([svc.createBooking(cid,vehicle.vehicle_id,pkg.package_id,future),svc.createBooking(cid,vehicle.vehicle_id,pkg.package_id,future)]);
    assert.equal(results.filter(r=>r.status==='fulfilled').length,1);booking=results.find(r=>r.status==='fulfilled').value;
    assert.equal((await db.query('SELECT count(*)::int n FROM reminders WHERE booking_id=$1',[booking.booking_id])).rows[0].n,2);
@@ -80,6 +88,12 @@ test('Combined team workflows',async t=>{
    await api('POST','/api/attendance/check-in',mechanic,{},200);
    await api('POST','/api/attendance/check-in',mechanic,{},400);
    await api('POST','/api/attendance/check-out',mechanic,{});
+   const attendance='/api/workshop/attendance';
+   assert.equal((await api('GET',attendance,mechanic)).data.length,1);
+   assert.equal((await api('GET',attendance,otherMechanic)).data.length,0);
+   await api('GET',attendance+'?worker_id='+worker.id,mechanic,undefined,403);
+   await api('GET',attendance,customer,undefined,403);
+   assert.equal((await api('GET',attendance+'?worker_id='+worker.id,owner)).data.length,1);
    job=(await api('POST','/api/jobs/create',owner,{booking_id:booking.booking_id,vehicle_id:vehicle.vehicle_id,complaint_details:'Oil service'},201)).data;
    await api('PUT',`/api/jobs/${job.id}/assign`,owner,{workerId:worker.id,bayId:bay.bay_id});
    await api('GET',`/api/jobs/${job.id}`,stranger,undefined,403);await api('GET',`/api/jobs/${job.id}`,otherMechanic,undefined,403);
@@ -117,9 +131,16 @@ test('Combined team workflows',async t=>{
    const impossible=(await api('POST','/api/inventory/requisitions',mechanic,{job_card_id:job.id,items:[{part_id:part.id,quantity:100}]},201)).data;
    await api('PUT',`/api/inventory/requisitions/${impossible.id}/decision`,manager,{decision:'approve'},409);
    assert.equal((await api('GET',`/api/inventory/parts/${part.id}`,manager)).data.workshop_qty,2);
+   const withdraw='/api/inventory/requisitions/'+impossible.id+'/cancel';
+   await api('PUT',withdraw,otherMechanic,{},404);
+   await api('PUT',withdraw,manager,{},403);
+   assert.equal((await api('PUT',withdraw,mechanic,{})).data.status,'Cancelled');
+   await api('PUT',withdraw,mechanic,{},409);
+   await api('PUT','/api/inventory/requisitions/'+impossible.id+'/decision',manager,{decision:'approve'},409);
    const req=(await api('POST','/api/inventory/requisitions',mechanic,{job_card_id:job.id,items:[{part_id:part.id,quantity:1}]},201)).data;
    await api('PUT',`/api/inventory/requisitions/${req.id}/decision`,manager,{decision:'approve'});
    await api('PUT',`/api/inventory/requisitions/${req.id}/decision`,manager,{decision:'approve'},409);
+   await api('PUT','/api/inventory/requisitions/'+req.id+'/cancel',mechanic,{},409);
    const stock=(await api('GET',`/api/inventory/parts/${part.id}`,manager)).data;assert.equal(stock.workshop_qty,1);
    assert.ok((await db.query("SELECT id FROM notifications WHERE user_id=$1 AND type='LOW_STOCK'",[manager.id])).rowCount);
   });
@@ -157,7 +178,28 @@ test('Combined team workflows',async t=>{
    await api('POST','/api/invoices/'+invoice.id+'/payments',owner,{amount_paid:'0.001'},400);
    await api('POST',`/api/invoices/${invoice.id}/payments`,owner,{amount_paid:'131.00'},400);
    await api('POST',`/api/invoices/${invoice.id}/payments`,owner,{amount_paid:'130.00'},201);
+   assert.equal((await api('GET','/api/workshop/archive',mechanic)).data[0].id,job.id);
+   assert.equal((await api('GET','/api/workshop/archive',otherMechanic)).data.length,0);
+   await api('GET','/api/workshop/archive',manager,undefined,403);
+   for(const path of ['/api/jobs','/api/invoices','/api/workshop/archive']){
+    assert.ok((await api('GET',path,customer)).data.length);
+    assert.equal((await api('GET',path,stranger)).data.length,0);
+    await api('GET',path,manager,undefined,403);
+    if(path!=='/api/workshop/archive')await api('GET',path,mechanic,undefined,403);
+    await api('GET',path,admin);
+    await api('GET',path,owner);
+   }
    const history=await api('GET',`/api/vehicles/${vehicle.vehicle_id}/history`,customer);assert.ok(JSON.stringify(history).includes('Completed'));
+   const corrections='/api/workshop/jobs/'+job.id+'/corrections';
+   const note={correction:'Inspection clarification'};
+   for(const actor of [admin,customer,manager])await api('POST',corrections,actor,note,403);
+   await api('GET',corrections,stranger,undefined,404);
+   await api('POST',corrections,otherMechanic,note,404);
+   await api('POST',corrections,mechanic,note);
+   await api('POST',corrections,mechanic,note,409);
+   await api('POST',corrections,owner,{correction:'Additional context'});
+   assert.equal((await api('GET',corrections,customer)).data.length,2);
+   assert.equal((await db.query("SELECT id FROM audit_logs WHERE action='maintenance.correct'")).rowCount,2);
    const item=history.data.records[0];
    assert.equal(item.mechanic_notes,'Test inspection note');assert.equal(item.mileage,0);assert.equal(item.parts.length,1);
    assert.equal((await api('GET','/api/jobs/'+job.id+'/progress',customer)).data.progress_stage,'Ready');
@@ -203,11 +245,23 @@ test('Combined team workflows',async t=>{
    const dash=await api('GET',`/api/dashboard/admin?start_date=${day}&end_date=${day}`,admin);assert.equal(dash.dashboard.complete,true);
   });
   await t.test('reviews link real purchases, offline sentiment remains unanalysed, moderation works',async()=>{
+   // Deliberately unavailable loopback endpoint exercises durable enqueue.
+   await api('PUT','/api/settings',admin,{settings:{'bert.base_url':base+'/offline-test'}});
    const review=(await api('POST','/api/reviews',customer,{target_type:'SERVICE',booking_id:booking.booking_id,rating:5,comment:'Good service'},201)).review;assert.equal(review.sentiment,null);
+   await api('PUT','/api/settings',admin,{settings:{'bert.base_url':null}});
    await api('POST','/api/reviews',stranger,{target_type:'SERVICE',booking_id:booking.booking_id,rating:5,comment:'Good service'},403);
    await api('POST','/api/reviews',customer,{target_type:'SERVICE',booking_id:booking.booking_id,rating:5,comment:'Duplicate'},409);
    await api('POST','/api/reviews',order.user,{target_type:'PRODUCT',product_id:product.id,rating:4,comment:'Good filter'},201);
    await api('PATCH',`/api/reviews/${review.id}/flag`,admin,{reason:'Moderation test'},403);
+   const {retryOne}=require('../src/modules/reviews/retry');
+   assert.equal(await retryOne(),false);
+   assert.equal((await db.query("UPDATE review_analysis_queue SET due_at=now() WHERE review_id=$1 AND attempts=0",[review.id])).rowCount,1);
+   assert.equal(await retryOne(async()=>null),false);
+   assert.equal((await db.query("UPDATE review_analysis_queue SET due_at=now() WHERE attempts=1")).rowCount,1);
+   const predict=async()=>({sentiment_label:'NEGATIVE',confidence_score:0.87,model_version:'test'});
+   assert.equal((await Promise.all([retryOne(predict),retryOne(predict)])).filter(Boolean).length,1);
+   assert.equal(await retryOne(predict),false);
+   assert.equal((await db.query("SELECT count(*) AS n FROM review_sentiment WHERE review_id=$1",[review.id])).rows[0].n,'1');
    const path='/api/reviews/'+review.id;
    const flagged=await api('PUT',path+'/flag',manager,{reason:'Moderation test'});
    assert.equal(flagged.review.is_flagged,true);
@@ -230,7 +284,7 @@ test('Combined team workflows',async t=>{
    await api('POST','/api/agents/conversations',customer,{},201);
    const conv=await api('POST','/api/agents/conversations',customer,{agent_type:'BOOKING'},201);
    await api('GET',`/api/agents/conversations/${conv.conversation.id}`,stranger,undefined,404);
-   const payload={vehicle_id:vehicle.vehicle_id,package_id:pkg.package_id,start_time:new Date(Date.now()+12*86400000).toISOString()};
+   const payload={vehicle_id:vehicle.vehicle_id,package_id:pkg.package_id,start_time:new Date(Date.now()+12*86400000).toISOString().slice(0,10)+'T06:00:00.000Z'};
    const path='/api/agents/conversations/'+conv.conversation.id;
    await api('POST',path+'/book',customer,{confirmed:true,confirmation_id:crypto.randomUUID()},409);
    await api('POST',path+'/messages',customer,{content:'My Corolla needs Service package'},201);
@@ -244,6 +298,9 @@ test('Combined team workflows',async t=>{
    const booked=(await api('POST',`/api/agents/conversations/${conv.conversation.id}/book`,customer,payload,201)).booking;
    const again=(await api('POST',`/api/agents/conversations/${conv.conversation.id}/book`,customer,payload,201)).booking;assert.equal(again.booking_id,booked.booking_id);
    const general='/api/agents/general/message';
+   await api('PUT','/api/settings',admin,{settings:{'agents.general.help_reply':'Custom help'}});
+   assert.equal((await api('POST',general,null,{content:'Hello'})).reply,'Custom help');
+   assert.match((await api('POST',general,customer,{content:'Opening hours?'})).reply,/9:00 AM to 7:00 PM/);
    await api('POST',general,stranger,{content:'Booking status '+booking.booking_id},404);
    await api('POST',general,manager,{content:'Packages'},403);
    await api('GET','/api/store/products',mechanic,undefined,403);
@@ -296,7 +353,7 @@ test('Combined team workflows',async t=>{
    const provider=require('http').createServer((req,res)=>{
     res.setHeader('Content-Type','application/json');
     if(req.url==='/predict')res.end(JSON.stringify({sentiment_label:'POSITIVE',confidence_score:0.93,model_version:'test-provider'}));
-    else res.end(JSON.stringify({response:'Test provider response'}));
+    else res.end(JSON.stringify({response:'Test provider response',done:true,done_reason:'stop'}));
    });
    await new Promise(r=>provider.listen(0,'127.0.0.1',r));
    const providerUrl=`http://127.0.0.1:${provider.address().port}`;

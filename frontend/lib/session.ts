@@ -4,6 +4,7 @@ import { validRole, type Role } from "./navigation";
 // Only server components call this adapter. Identity never comes from a view switch.
 export async function readSession(): Promise<{
   role: Role;
+  unread?: number;
   error?: boolean;
 }> {
   const token = (await cookies()).get(
@@ -38,7 +39,14 @@ export async function readSession(): Promise<{
       user.role === "guest"
     )
       throw Error();
-    return {role:user.role};
+    const alerts = await read("notifications?limit=1").catch(() => null);
+    return {
+      role: user.role,
+      unread:
+        Number.isSafeInteger(alerts?.unreadCount) && alerts.unreadCount >= 0
+          ? alerts.unreadCount
+          : undefined,
+    };
   } catch {
     return { role: "guest", error: true };
   }

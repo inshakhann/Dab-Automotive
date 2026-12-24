@@ -2,10 +2,9 @@ const { calculateDistanceKm } = require("../../adapters/maps.adapter");
 const pickupRepo = require("./pickup.repository");
 
 const getWorkshopConfig = () => {
-  if(['WORKSHOP_LATITUDE','WORKSHOP_LONGITUDE','PICKUP_FEE_PER_KM'].some(k=>!process.env[k]?.trim()))throw require('../../common/errors').httpError(503,'Configure the workshop coordinates and pickup rate before requesting pickup estimates.');
-  const workshopLatitude = Number(process.env.WORKSHOP_LATITUDE);
-  const workshopLongitude = Number(process.env.WORKSHOP_LONGITUDE);
-  const feePerKm = Number(process.env.PICKUP_FEE_PER_KM);
+  const config = require("../../config/workshop").pickup();
+  if(Object.values(config).some(v=>!v?.trim()))throw require('../../common/errors').httpError(503,'Configure the workshop coordinates and pickup rate before requesting pickup estimates.');
+  const workshopLatitude=Number(config.latitude),workshopLongitude=Number(config.longitude),feePerKm=Number(config.rate);
 
   if (
     !Number.isFinite(workshopLatitude) ||

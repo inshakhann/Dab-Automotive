@@ -18,9 +18,10 @@ async function startServer() {
 
     const server = require('http').createServer(app);
     const io = require('./integrations/socket.service').attachSocket(server,app);
-    let stopReminders=()=>{};
+    let stopReminders=()=>{}, stopAnalysis=()=>{};
     server.listen(PORT, () => {
       console.log(`Backend running at http://localhost:${PORT}`);
+      if(process.env.NODE_ENV !== 'test') stopAnalysis=require('./modules/reviews/retry').start();
       if(process.env.REMINDERS_ENABLED==='true') stopReminders=require('./modules/reminders/reminder.service').startReminderScheduler();
     });
 
@@ -31,6 +32,7 @@ async function startServer() {
       const timeout=setTimeout(()=>process.exit(1),10000);
       timeout.unref();
       try{
+        stopAnalysis();
         stopReminders();
         // Socket.IO owns the attached HTTP server and closes it once.
         await io.close();

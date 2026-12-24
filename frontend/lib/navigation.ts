@@ -40,7 +40,7 @@ const entries = {
   workforce: ["Workforce", "workers"],
   inventory: ["Inventory", "inventory/parts"],
   orders: ["Orders", "store/orders"],
-  invoices: ["Invoices", "invoices/{invoiceId}"],
+  invoices: ["Invoices", "invoices"],
   reports: ["Reports", "reports/profit-loss"],
   settings: ["Settings", "settings"],
   audit: ["Audit log", "audit-logs"],

@@ -1,12 +1,13 @@
 const {randomUUID}=require('node:crypto');
 const {httpError}=require('../../common/errors');
 const {generateLlamaResponse}=require('../../integrations/llama.service');
+const {getSetting}=require('../settings/settings.service');
 const progress=require('../workforce/jobs/progress');
 
 async function booking(client,userId,message,state){
   if(state.booking_id)return {state,completed:true,reply:'Already booked. Reference ID '+state.booking_id};
   const vehicles=(await client.query('SELECT vehicle_id,model,plate_no FROM vehicles JOIN customers USING(customer_id) WHERE user_id=$1 AND NOT is_deleted',[userId])).rows;
-  const packages=(await client.query('SELECT package_id,name,price FROM service_packages WHERE is_active')).rows;
+  const packages=(await client.query('SELECT package_id,name,price,estimated_duration FROM service_packages WHERE is_active')).rows;
   const text=message.toLowerCase();
   const draft={...state.draft};
   const matches=(s)=>text.includes(s.toLowerCase());
@@ -37,9 +38,13 @@ async function booking(client,userId,message,state){
   const pkg=packages.find(p=>p.package_id===draft.package_id);
   const next={draft};
   let reply;
-  if(!vehicle)reply='Which saved vehicle? Give its plate number or unique model.';
+  if(!vehicle)reply=(await getSetting('agents.booking.vehicle_reply',client)).trim() || 'Which saved vehicle? Give its plate number or unique model.';
   else if(!pkg)reply='Which service package? Use the exact name from the catalogue.';
   else if(!draft.start_time)reply='Give a future date and time as YYYY-MM-DD HH:mm in Pakistan time.';
+  else if(!require('../../config/workshop').fits(new Date(draft.start_time),new Date(Date.parse(draft.start_time)+pkg.estimated_duration*60000))){
+    delete draft.start_time;
+    reply='Choose a time that fits the full service within '+require('../../config/workshop').hours+'.';
+  }
   else if(draft.location==='pickup')reply='Give the location as pickup from followed by your address. A separate map request is required.';
   else if(!draft.location)reply='Workshop drop-off or pickup? Pickup needs a separate map request after booking.';
   else {
@@ -67,7 +72,7 @@ async function general(client,userId,message){
   }
   if(/\b(book|booking|appointment|slot|availability)\b/.test(text))
     return answer('Sign in and open the Booking Agent to check and confirm a slot.',{handoff:'BOOKING'});
-  if(/hours|timings|opening|closing/.test(text))return answer(process.env.WORKSHOP_HOURS||'Workshop hours are not configured. Please contact the workshop.');
+  if(/hours|timings|opening|closing/.test(text))return answer(require('../../config/workshop').hours);
   if(/store|products|parts/.test(text)){
     const rows=(await client.query('SELECT p.name,p.price,i.web_qty FROM products p JOIN parts t ON t.id=p.part_id JOIN inventory i ON i.part_id=t.id WHERE p.is_active AND t.is_active ORDER BY p.id LIMIT 10')).rows;
     return answer(rows.map(p=>p.name+' - PKR '+p.price+' ('+p.web_qty+' available)').join('\n')||'No active products are listed.');
@@ -86,6 +91,6 @@ async function general(client,userId,message){
     }
     return answer(warning+'Automated symptom guidance is unavailable.');
   }
-  return answer('I can list service packages, check your booking or repair status, or direct you to the Booking Agent.');
+  return answer((await getSetting('agents.general.help_reply',client)).trim() || 'I can list service packages, check your booking or repair status, or direct you to the Booking Agent.');
 }
 module.exports={booking,general};

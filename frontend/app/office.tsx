@@ -1,4 +1,4 @@
-import { Word } from "../lib/language";
+import {Word} from "../lib/language";
 import { Finance } from "./overview";
 import { useState } from "react";
 import {
@@ -51,9 +51,7 @@ function Accounts({ owner }: { owner: boolean }) {
       {({ user }) => (
         <>
           <details className="card">
-            <summary>
-              <Word>Create approved account</Word>
-            </summary>
+            <summary><Word>Create approved account</Word></summary>
             <Form
               fields={[...profile, role, "password:password"]}
               confirm="Create this active account?"
@@ -95,9 +93,7 @@ function Accounts({ owner }: { owner: boolean }) {
                     ) : (
                       r.status !== "rejected" && (
                         <details>
-                          <summary>
-                            <Word>Manage account</Word>
-                          </summary>
+                          <summary><Word>Manage account</Word></summary>
                           <Form
                             fields={profile}
                             initial={r}
@@ -196,9 +192,7 @@ export default function Office({
                             : "No saved key"}
                         </p>
                         {demo ? (
-                          <p>
-                            <Word>Key changes unavailable in the demo.</Word>
-                          </p>
+                          <p><Word>Key changes unavailable in the demo.</Word></p>
                         ) : (
                           <>
                             <Form
@@ -248,9 +242,7 @@ export default function Office({
                             : {
                                 name: "value",
                                 optional: s.key.endsWith("_reply"),
-                                label: s.key.endsWith("_reply")
-                                  ? "Public reply (max 500 characters, blank restores default)"
-                                  : undefined,
+                                label: s.key.endsWith("_reply") ? "Public reply (max 500 characters, blank restores default)" : undefined,
                                 type:
                                   s.type === "integer"
                                     ? "number"
@@ -268,9 +260,7 @@ export default function Office({
                               [s.key]:
                                 s.type === "boolean"
                                   ? v.value === "true"
-                                  : s.key.endsWith("_reply")
-                                    ? (v.value ?? "")
-                                    : v.value,
+                                  : s.key.endsWith('_reply') ? v.value ?? '' : v.value,
                             },
                           });
                           refresh();
@@ -289,9 +279,7 @@ export default function Office({
         <>
           {owner && (
             <details className="card">
-              <summary>
-                <Word>New expense</Word>
-              </summary>
+              <summary><Word>New expense</Word></summary>
               <Form
                 fields={expense}
                 submit="Add expense"
@@ -315,9 +303,7 @@ export default function Office({
                 <Facts data={r} />
                 {owner && (
                   <details>
-                    <summary>
-                      <Word>Edit expense</Word>
-                    </summary>
+                    <summary><Word>Edit expense</Word></summary>
                     <Form
                       fields={expense}
                       initial={r}
@@ -347,9 +333,9 @@ export default function Office({
         <>
           {view === "dashboard" && (
             <div className="actions">
-              <Link to="reports">
-                <Word>Profit & loss</Word>
-              </Link>
+              <Link to="services"><Word>Services & packages</Word></Link>
+              <Link to="pickups">Pickups</Link>
+              <Link to="reports"><Word>Profit & loss</Word></Link>
             </div>
           )}
           <Form

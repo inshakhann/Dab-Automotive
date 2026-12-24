@@ -28,10 +28,15 @@ const findById = async (id) => {
   return result.rows[0] || null;
 };
 
+async function checkServices(client, ids) {
+  const active = await client.query("SELECT service_id FROM services WHERE is_active AND service_id=ANY($1::int[]) ORDER BY service_id FOR SHARE", [ids]);
+  if (active.rowCount !== new Set(ids.map(Number)).size) throw require("../../common/errors").httpError(400, "Select active services only.");
+}
 const insertPackageWithServices = async (name, description, price, duration, serviceIds) => {
   const client = await pool.connect();
   try {
     await client.query("BEGIN");
+    await checkServices(client,serviceIds);
     const packageResult = await client.query(
       `INSERT INTO service_packages (name, description, price, estimated_duration)
        VALUES ($1, $2, $3, $4)
@@ -56,6 +61,7 @@ const insertPackageWithServices = async (name, description, price, duration, ser
 };
 
 module.exports = {
+  checkServices,
   findAll,
   findById,
   insertPackageWithServices,

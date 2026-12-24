@@ -1,7 +1,7 @@
 {
   "openapi": "3.0.3",
   "info": {
-    "title": "Dab Automotive \u2014 Complete Team Backend",
+    "title": "Dab Automotive — Complete Team Backend",
     "version": "2.0.0",
     "description": "Integrated authentication, accounts, bookings, workforce, inventory, store, reviews, agents, settings and finance. Authorize with a fresh login token. Monetary amounts use PKR. IDs in examples must be replaced with IDs returned by your database. External services are optional; see START_HERE.md."
   },
@@ -3880,6 +3880,36 @@
           }
         },
         "operationId": "patch_services_id"
+      },
+      "delete": {
+        "summary": "Owner removes an unused service only",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "403": {
+            "description": "Forbidden"
+          },
+          "409": {
+            "description": "Operation conflicts with current state"
+          }
+        }
       }
     },
     "/packages": {
@@ -4545,7 +4575,7 @@
           "Pickups"
         ],
         "summary": "List pickups",
-        "description": "Owner or Administrator. Pickup list also returns a customer\u2019s own requests.",
+        "description": "Owner or Administrator. Pickup list also returns a customer’s own requests.",
         "security": [
           {
             "bearerAuth": []
@@ -8748,7 +8778,7 @@
           "Bookings"
         ],
         "summary": "Workshop bookings list",
-        "description": "Owner or Administrator. Pickup list also returns a customer\u2019s own requests.",
+        "description": "Owner or Administrator. Pickup list also returns a customer’s own requests.",
         "security": [
           {
             "bearerAuth": []
@@ -8794,7 +8824,7 @@
           "Bookings"
         ],
         "summary": "Confirm pending booking",
-        "description": "Owner. Pickup list also returns a customer\u2019s own requests.",
+        "description": "Owner. Pickup list also returns a customer’s own requests.",
         "security": [
           {
             "bearerAuth": []
@@ -8831,7 +8861,7 @@
           "Pickups"
         ],
         "summary": "Update pickup status",
-        "description": "Owner. Pickup list also returns a customer\u2019s own requests.",
+        "description": "Owner. Pickup list also returns a customer’s own requests.",
         "security": [
           {
             "bearerAuth": []
@@ -9189,6 +9219,42 @@
           }
         },
         "operationId": "post_jobs_create"
+      },
+      "get": {
+        "summary": "List jobs for the current customer or management",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "in": "query",
+            "name": "limit",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100
+            }
+          },
+          {
+            "in": "query",
+            "name": "offset",
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 1000000
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Scoped records"
+          },
+          "403": {
+            "description": "Forbidden"
+          }
+        }
       }
     },
     "/bookings/{id}/cancel": {
@@ -9389,6 +9455,296 @@
           }
         },
         "operationId": "patch_reviews_id_flag"
+      }
+    },
+    "/invoices": {
+      "get": {
+        "summary": "List invoices for the current customer or management",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "in": "query",
+            "name": "limit",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100
+            }
+          },
+          {
+            "in": "query",
+            "name": "offset",
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 1000000
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Scoped records"
+          },
+          "403": {
+            "description": "Forbidden"
+          }
+        }
+      }
+    },
+    "/workshop/capacity": {
+      "get": {
+        "summary": "Current active and reserved bay counts (public)",
+        "security": [],
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Success"
+          }
+        }
+      }
+    },
+    "/workshop/attendance": {
+      "get": {
+        "summary": "Mechanic shift history. Management must specify worker_id.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "in": "query",
+            "name": "limit",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100
+            }
+          },
+          {
+            "in": "query",
+            "name": "offset",
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 1000000
+            }
+          },
+          {
+            "in": "query",
+            "name": "worker_id",
+            "description": "Management only",
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "403": {
+            "description": "Forbidden"
+          }
+        }
+      }
+    },
+    "/workshop/archive": {
+      "get": {
+        "summary": "Closed jobs within customer, mechanic or management scope",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "in": "query",
+            "name": "limit",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100
+            }
+          },
+          {
+            "in": "query",
+            "name": "offset",
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 1000000
+            }
+          },
+          {
+            "in": "query",
+            "name": "worker_id",
+            "description": "Management only",
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "403": {
+            "description": "Forbidden"
+          }
+        }
+      }
+    },
+    "/inventory/requisitions/{id}/cancel": {
+      "put": {
+        "summary": "Mechanic cancels their own pending request",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "403": {
+            "description": "Forbidden"
+          },
+          "409": {
+            "description": "Operation conflicts with current state"
+          }
+        }
+      }
+    },
+    "/workshop/details": {
+      "get": {
+        "summary": "Public workshop hours, directions, support link and pickup rate",
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "Public details"
+          }
+        }
+      }
+    },
+    "/workshop/jobs/{id}/corrections": {
+      "get": {
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100
+            }
+          },
+          {
+            "in": "query",
+            "name": "offset",
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 1000000
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "403": {
+            "description": "Forbidden"
+          },
+          "404": {
+            "description": "Completed job not found within scope"
+          }
+        },
+        "summary": "Read corrections in job scope"
+      },
+      "post": {
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "403": {
+            "description": "Forbidden"
+          },
+          "404": {
+            "description": "Completed job not found within scope"
+          },
+          "409": {
+            "description": "Duplicate correction"
+          }
+        },
+        "summary": "Append audited correction as Owner or assigned mechanic",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "correction"
+                ],
+                "properties": {
+                  "correction": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 1200
+                  }
+                }
+              }
+            }
+          }
+        }
       }
     }
   },
