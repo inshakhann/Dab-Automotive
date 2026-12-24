@@ -84,13 +84,16 @@ async function generateLlamaResponse({ agentType, message, currentState }) {
     "You are an automotive information assistant. Answer in one concise sentence.",
     "Explain general automotive facts accurately. If unsure, say so and ask for missing details.",
     "You cannot access customer records, live workshop information or transactions.",
-    "Never invent data, make commitments, claim to perform actions or diagnose from insufficient evidence.",
     instructions,
+    "Never invent data, make commitments, claim to perform actions or diagnose from insufficient evidence.",
+    "For private or live requests explicitly state your lack of access. Never solicit personal details, credentials or payment information.",
+    "For unclear symptoms state that evidence is insufficient and ask only about observable vehicle symptoms.",
   ].filter(Boolean).join("\n");
 
   try {
     const res = await fetch(baseUrl.replace(/\/+$/, "") + "/api/generate", {
       method: "POST",
+      redirect: "error",
       headers: {
         "Content-Type": "application/json",
         ...(apiKey ? { Authorization: "Bearer " + apiKey } : {}),
@@ -107,8 +110,9 @@ async function generateLlamaResponse({ agentType, message, currentState }) {
     if (res.ok) {
       const data = await res.json();
       const reply = typeof data?.response === "string" && data.response.trim();
-      if (reply && data.done !== false && !data.error &&
-          (!data.done_reason || data.done_reason === "stop")) {
+      const sensitiveRequest = /\b(send|share|provide|enter|give|tell|need)\b[^.!?\n]{0,80}\b(password|otp|pin|account number|card number|security code|phone number|email address)\b/i;
+      if (reply && data.done === true && !data.error && !sensitiveRequest.test(reply) &&
+          data.done_reason === "stop") {
         return { reply, state: nextState, completed: false };
       }
     }

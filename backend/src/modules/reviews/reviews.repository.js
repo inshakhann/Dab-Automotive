@@ -8,6 +8,7 @@ async function insertReviewWithSentiment({
   rating,
   comment,
   sentiment,
+  queueAnalysis,
 }) {
   const client = await pool.connect();
   try {
@@ -40,6 +41,9 @@ async function insertReviewWithSentiment({
       ]
     ) : {rows:[null]};
 
+    if (queueAnalysis) {
+      await client.query("INSERT INTO review_analysis_queue(review_id) VALUES ($1)", [review.id]);
+    }
     await client.query("COMMIT");
     return { ...review, sentiment: sentRes.rows[0] };
   } catch (err) {

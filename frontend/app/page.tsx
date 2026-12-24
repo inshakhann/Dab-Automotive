@@ -4,9 +4,9 @@ import "./application.css";
 export default async function Page({
   searchParams,
 }: {
-  searchParams: Promise<{ view?: string }>;
+  searchParams: Promise<{ view?: string; id?: string }>;
 }) {
-  const { view } = await searchParams;
+  const { view, id } = await searchParams;
   return (
     <>
       {process.env.DAB_DEMO === "1" && (
@@ -19,6 +19,7 @@ export default async function Page({
         demo={process.env.DAB_DEMO === "1"}
         {...await readSession()}
         requested={String(view || "")}
+        id={Number(id) || undefined}
       />
     </>
   );

@@ -26,6 +26,7 @@ function modify(remove){
       :await c.query('UPDATE service_packages SET name=$2,description=$3,price=$4,estimated_duration=$5,updated_at=now() WHERE package_id=$1 RETURNING *',[id,name,description,price,duration]);
     if(!result.rowCount)throw require('../../common/errors').httpError(404,'Package not found.');
     if(!remove){
+      await require("./package.repository").checkServices(c,serviceIds);
       await c.query('DELETE FROM package_services WHERE package_id=$1',[id]);
       await c.query('INSERT INTO package_services SELECT $1,unnest($2::int[])',[id,serviceIds]);
     }

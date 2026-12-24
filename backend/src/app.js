@@ -85,6 +85,7 @@ app.get([
   "/api/workforce/jobs/vehicles/:vehicleId/history",
   "/api/workforce/workers"
 ],require('./middleware/pagination'));
+app.use("/api",require("./modules/workforce/workshop-access.routes"));
 app.use("/api/services", require("./modules/services/service.routes"));
 app.use("/api/packages", require("./modules/packages/package.routes"));
 app.use("/api/bays", require("./modules/bays/bay.routes"));
@@ -98,6 +99,7 @@ app.use("/api/notifications", require("./modules/notifications/notifications.rou
 app.use("/api/dashboard", require("./modules/customer-dashboard/dashboard.routes"));
 app.use("/api/workers", require("./modules/workforce/workers/workers.routes"));
 app.use("/api/workforce/workers", require("./modules/workforce/workers/workers.routes"));
+app.use("/api",require("./modules/workforce/records.routes"));
 app.use("/api/jobs", require("./modules/workforce/jobs/jobs.routes"));
 app.use("/api/workforce/jobs", require("./modules/workforce/jobs/jobs.routes"));
 app.use("/api/invoices", require("./modules/workforce/invoices/invoices.routes"));

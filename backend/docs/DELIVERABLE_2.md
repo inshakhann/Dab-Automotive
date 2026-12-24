@@ -1,5 +1,7 @@
 # Deliverable 2 backend review
 
+Historical backend snapshot. Track current implementation, acceptance and blockers in the [shared requirements checklist](../../frontend/WORKFLOWS.md).
+
 17 December 2026 • codex/deliverable-2-integration • base bfeb74b
 
 The Requirement and Design Document (Deliverable 2, 72 pages) supplies the acceptance criteria. The matrix on page 69 and API inventory on pages 70–71 supplement the story pages below. Deliverable 1 provides scope context, including cancellation before dispatch. Deliverable 2 page 6 excludes a payment gateway. No new shipping, tax, partial refund or return policy has been assumed.

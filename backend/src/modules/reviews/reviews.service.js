@@ -24,7 +24,8 @@ async function createReview({
     const purchase=await db.query("SELECT oi.id FROM order_items oi JOIN orders o ON o.id=oi.order_id JOIN customers c ON c.customer_id=o.customer_id WHERE oi.product_id=$1 AND c.user_id=$2 AND o.status='Delivered' LIMIT 1",[productId,userId]);
     if(!purchase.rowCount)throw httpError(403,'Review a product from your delivered order.');
   }
-  const sentiment = await analyzeWithBert(comment);
+  let attempted = false;
+  const sentiment = await analyzeWithBert(comment, () => { attempted = true; });
 
   const created = await reviewsRepo.insertReviewWithSentiment({
     userId,
@@ -34,6 +35,7 @@ async function createReview({
     rating,
     comment,
     sentiment,
+    queueAnalysis: attempted && !sentiment,
   });
 
   if (sentiment?.sentiment_label === "NEGATIVE" || rating <= 2) {

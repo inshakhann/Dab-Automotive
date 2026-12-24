@@ -1,3 +1,4 @@
+const workshop=require("../../config/workshop");
 const crypto = require("crypto");
 const {httpError}=require("../../common/errors");
 const bookingRepo = require("./booking.repository");
@@ -33,6 +34,7 @@ const createBooking = async (customerId, vehicleId, packageId, startTime, extern
     }
 
     const end = new Date(start.getTime() + duration * 60000);
+    if(!workshop.fits(start,end))throw httpError(400,"Choose an appointment within "+workshop.hours+".");
     const bays = await bookingRepo.findAvailableBaysForRange(client, start, end, null, true);
 
     if (bays.length === 0) {
@@ -99,6 +101,7 @@ const updateBooking = async (bookingId, customerId, startTime) => {
     }
 
     const end = new Date(start.getTime() + duration * 60000);
+    if(!workshop.fits(start,end))throw httpError(400,"Choose an appointment within "+workshop.hours+".");
     const bays = await bookingRepo.findAvailableBaysForRange(client, start, end, bookingId, true);
 
     if (bays.length === 0) {
@@ -198,10 +201,10 @@ const getAvailableSlots = async (date, packageId) => {
 
   const slots = [];
 
-  for (let hour = 9; hour < 18; hour++) {
+  for (let hour = workshop.opening; hour < workshop.closing; hour++) {
     const startTime = new Date(`${date}T${String(hour).padStart(2, "0")}:00:00+05:00`);
     const endTime = new Date(startTime.getTime() + duration * 60000);
-    const closingTime = new Date(`${date}T18:00:00+05:00`);
+    const closingTime = new Date(`${date}T19:00:00+05:00`);
 
     if (endTime > closingTime || startTime <= new Date()) {
       continue;

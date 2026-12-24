@@ -9,6 +9,8 @@ const catalog = {
   "workshop.name": { type: "text", max: 100, default: "Dab Automotive" },
   "workshop.timezone": { type: "timezone", default: "Asia/Karachi" },
   "agents.booking.enabled": { type: "boolean", default: false },
+  "agents.general.help_reply": {type:"text", max:500, default:""},
+  "agents.booking.vehicle_reply": {type:"text", max:500, default:""},
   "agents.general.enabled": { type: "boolean", default: false },
   "agents.reminder.enabled": { type: "boolean", default: false },
   "agents.booking.prompt": { type: "text", max: 4000, default: "" },

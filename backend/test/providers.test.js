@@ -10,7 +10,7 @@ require.cache[settings] = { exports: { getSetting: async key =>
   key.endsWith(".base_url") ? "http://example.invalid/" : null } };
 
 test("Llama accepts a trailing slash and uses the provider response", async t => {
-  const request = t.mock.method(global, "fetch", async () => Response.json({ response: "answer" }));
+  const request = t.mock.method(global, "fetch", async () => Response.json({ response: "answer", done:true, done_reason:"stop" }));
   const result = await adapter("llama").generateLlamaResponse({ agentType: "GENERAL", message: "hello" });
   assert.equal(result.reply, "answer");
   assert.equal(request.mock.calls[0].arguments[0], "http://example.invalid/api/generate");
@@ -27,7 +27,7 @@ test("GENERAL rejects unavailable and incomplete answers without fabricating fal
     if (!response) throw new Error("offline");
     return Response.json(response);
   });
-  for (response of [null, { response: " " }, { response: "partial", done: false },
+  for (response of [null, {response:"No completion metadata"}, {response:"Please share your account number.",done:true,done_reason:"stop"}, { response: " " }, { response: "partial", done: false },
     { response: "partial", done_reason: "length" }, { error: "offline", response: "invalid" }]) {
     await assert.rejects(generateLlamaResponse({ agentType: "GENERAL", message: "What are your hours?" }),
       { statusCode: 503 });
