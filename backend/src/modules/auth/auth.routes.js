@@ -8,6 +8,7 @@ const { registerValidation, loginValidation } = require("./auth.validation");
 const validate = require("../../middleware/validate");
 
 const router = express.Router();
+const authenticate = require("../../middleware/authenticate");
 
 const registerLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
@@ -40,5 +41,6 @@ router.post(
 );
 
 router.post("/login", loginLimiter, loginValidation, validate, login);
+router.post("/logout", authenticate, require("./auth.controller").logout);
 
 module.exports = router;

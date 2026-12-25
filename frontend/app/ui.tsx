@@ -5,6 +5,7 @@ import { Button, Dialog } from "../components/controls";
 import { RecordTable } from "../components/record-table";
 import { Reveal } from "../components/motion";
 import { Skeleton } from "../components/feedback";
+import { apiRequest } from "../lib/api";
 export type Row = Record<string, any>;
 export const title = (s: string) =>
   s
@@ -47,29 +48,13 @@ export async function api(
   method = "GET",
   body?: Row,
 ): Promise<Row> {
-  const multi = body instanceof FormData;
-  const res = await fetch("/api/" + path, {
-    method,
-    cache: "no-store",
-    headers: {
-      "x-dab": "1",
-      ...(!multi && body ? { "Content-Type": "application/json" } : {}),
-    },
-    body: multi ? body : body ? JSON.stringify(body) : undefined,
-  });
-  const json = await res.json().catch(() => null);
-  if (res.status === 401 && !path.startsWith("auth/")) go("login");
-  if (!res.ok || !json || json.success === false)
-    throw Object.assign(
-      Error(
-        (res.status === 403 ? "Access denied. " : "") +
-          (json?.errors?.map?.((x: Row) => x.msg || x.message).join(" · ") ||
-            json?.message ||
-            "Request failed (" + res.status + "). Try again."),
-      ),
-      { status: res.status },
-    );
-  return json;
+  try {
+    return await apiRequest(path, method, body);
+  } catch (error) {
+    const status = (error as { status?: number }).status;
+    if (status === 401 && !path.startsWith("auth/")) go("login");
+    throw error;
+  }
 }
 export function rows(r: Row): Row[] {
   return (

@@ -6,6 +6,21 @@ const { toMinor, fromMinor } = require("../src/common/money");
 const { encryptSecret, decryptSecret } = require("../src/config/encryption");
 const { validateSetting } = require("../src/modules/settings/settings.service");
 process.env.SETTINGS_ENCRYPTION_KEY = crypto.randomBytes(32).toString("hex");
+process.env.OBJECT_STORAGE_ENABLED = "false";
+const storage = require("../src/integrations/storage.service");
+
+test("local upload storage saves, reads and deletes files", async () => {
+  const saved = await storage.saveUpload({
+    originalname: "photo.png",
+    mimetype: "image/png",
+    buffer: Buffer.from([137,80,78,71,13,10,26,10]),
+  });
+  const stored = await storage.getUpload(saved.filename);
+  assert.equal(stored.contentType, "image/png");
+  assert.equal(require("node:fs").existsSync(stored.localPath), true);
+  await storage.deleteUpload(saved.filename);
+  assert.equal(require("node:fs").existsSync(stored.localPath), false);
+});
 test("calendar validation catches rollover, zero years and non-string values", () => {
   for (const value of [
     "2026-02-29",

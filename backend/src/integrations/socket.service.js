@@ -10,9 +10,18 @@ async function socketUser(token){
  return user;
 }
 function attachSocket(server,app){
- const io=new Server(server,{cors:{origin:process.env.CLIENT_URL||false,methods:['GET','POST']}});
+ const io=new Server(server,{cors:{origin:process.env.CLIENT_URL||false,methods:['GET','POST'],credentials:true}});
  app.set('socketio',io);
- io.use(async(socket,next)=>{try{socket.data.token=socket.handshake.auth?.token;socket.data.user=await socketUser(socket.data.token);next();}catch{next(new Error('Authentication required.'));}});
+ io.use(async(socket,next)=>{try{
+  let token=socket.handshake.auth?.token;
+  if(!token){
+   const cookie=socket.handshake.headers?.cookie||"";
+   const name=process.env.DAB_DEMO==="1"?"dab_demo_access":"dab_access";
+   const match=cookie.split(";").map(v=>v.trim()).find(v=>v.startsWith(name+"="));
+   if(match)token=decodeURIComponent(match.slice(match.indexOf("=")+1));
+  }
+  socket.data.token=token;socket.data.user=await socketUser(token);next();
+ }catch{next(new Error('Authentication required.'));}});
  io.on('connection',socket=>{
   const join=async(jobId,ack)=>{try{
    const user=await socketUser(socket.data.token);await canAccessJob(user,jobId);await socket.join(`job_${Number(jobId)}`);

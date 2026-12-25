@@ -105,10 +105,21 @@ async function findUserById(id) {
   return result.rows[0];
 }
 
+async function revokeUserTokens(userId) {
+  await pool.query(
+    `UPDATE users
+     SET token_version = token_version + 1,
+         updated_at = CURRENT_TIMESTAMP
+     WHERE id = $1`,
+    [userId],
+  );
+}
+
 module.exports = {
   findRoleByName,
   createUser,
   withLoginUser,
   updateLoginState,
   findUserById,
+  revokeUserTokens,
 };

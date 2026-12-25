@@ -5,10 +5,10 @@ This guide describes manual production preparation. It does not deploy or run ho
 ## 1. Architecture
 
 - Frontend: Next.js on Vercel
-- Backend: Express, Socket.IO and Node.js 22 in a Docker service on Render
-- Database: Hosted PostgreSQL
+- Backend: Express, Socket.IO and Node.js 22 in a Back4app Container
+- Database: Neon PostgreSQL
 - Sentiment analysis: Optional separate FastAPI container
-- Voice reminders: Optional Windows/ADB host; not suitable for the Render Linux container
+- Voice reminders: Optional Windows/ADB host; not suitable for the Back4app Linux container
 
 ## 2. GitHub preparation
 
@@ -24,7 +24,15 @@ Real `.env` files must never be committed. The repository ignores `.env`, `.env.
 
 ## 3. Hosted PostgreSQL
 
-Create a dedicated PostgreSQL database through the selected provider. Do not use `dab_automotive_test`.
+Create a dedicated PostgreSQL database in Neon. Do not use `dab_automotive_test`.
+
+In Neon:
+
+1. Create a project and database.
+2. Copy the pooled connection string.
+3. Prefer `postgresql://...` with `sslmode=require`.
+4. Store the complete string as Back4app `DATABASE_URL`.
+5. Use Neon branch or pool roles only for separate environments.
 
 Before migration:
 
@@ -32,7 +40,7 @@ Before migration:
 2. Record the database host, port, database name and role.
 3. Confirm TLS requirements.
 4. Confirm the database role can create tables, indexes, constraints and views.
-5. Add only the migration credentials to Render environment variables.
+5. Add only the migration credentials to Back4app environment variables.
 
 Required connection variables:
 
@@ -42,7 +50,7 @@ Required connection variables:
 - `PGUSER`
 - `PGPASSWORD`
 
-Set `PGSSLMODE=require` if the hosted provider requires TLS.
+Neon should use `DATABASE_URL` with `sslmode=require`. The backend also supports `PGSSLMODE=require`, `verify-full`, or `verify-ca` with strict certificate verification. `disable` is supported only for explicitly trusted local networks. `no-verify` is rejected rather than weakening TLS.
 
 Do not place the hosted password in `DAB_API_URL`, frontend variables, Docker labels or workflow logs.
 
@@ -50,7 +58,7 @@ Do not place the hosted password in `DAB_API_URL`, frontend variables, Docker la
 
 Create a full backup before the first migration.
 
-On Render, use a manual shell/job or an explicitly protected one-off command:
+On Back4app, use a manual shell/job or an explicitly protected one-off command:
 
 ```text
 npm run migrate
@@ -84,14 +92,14 @@ There is no general automatic down-migration mechanism. Use the provider backup 
 Before restoration:
 
 1. Stop traffic or set the service unavailable.
-2. Stop the Render service.
+2. Stop the Back4app service.
 3. Restore the verified backup.
 4. Restart the backend.
 5. Confirm `/api/health`.
 
 Do not run destructive SQL as an assumed rollback.
 
-## 5. Render backend
+## 5. Back4app backend
 
 - Service type: Docker Web Service
 - Root directory: `backend`
@@ -100,7 +108,7 @@ Do not run destructive SQL as an assumed rollback.
 - Start command: `npm start`
 - Runtime port: `5000`
 - Health check: `/api/health`
-- Persistent disk: `/app/uploads`
+- Persistent upload storage: configure separately; `/app/uploads` is ephemeral until a volume/object store is added
 
 The health endpoint runs `SELECT current_database()`.
 
@@ -110,6 +118,7 @@ The health endpoint runs `SELECT current_database()`.
 |---|---|
 | `NODE_ENV` | Set to `production` |
 | `PORT` | Set to `5000` |
+| `DATABASE_URL` | Primary Neon pooled PostgreSQL connection string; use `sslmode=require` |
 | `PGHOST` | Hosted PostgreSQL host |
 | `PGPORT` | Hosted PostgreSQL port |
 | `PGDATABASE` | Hosted PostgreSQL database |
@@ -134,7 +143,7 @@ Generate stable secrets independently. Do not reuse local test secrets or the va
 |---|---|
 | `REMINDERS_ENABLED` | `false` until reminder delivery is verified |
 | `WHATSAPP_ENABLED` | `false` unless WhatsApp is configured |
-| `VOICE_CALL_ENABLED` | `false` for standard Render hosting |
+| `VOICE_CALL_ENABLED` | `false` for standard Back4app Linux hosting |
 | `OWNER_ALERTS_ENABLED` | Optional |
 | `BOOKING_EMAIL_ENABLED` | Optional |
 | `BERT_SERVICE_URL` | Hosted sentiment-service URL |
@@ -157,9 +166,11 @@ Never expose `PGPASSWORD`, `JWT_SECRET`, `OTP_SECRET`, `SETTINGS_ENCRYPTION_KEY`
 
 ## 6. Upload storage
 
-The backend creates `/app/uploads` and stores job photos there. A Render ephemeral filesystem is not durable.
+Back4app container storage is not assumed to be persistent. The backend creates `/app/uploads`, but uploaded files may disappear after restarts or redeployments.
 
-Use a Render persistent disk mounted at `/app/uploads`, or migrate uploads to object storage. The image uses UID 1000 and permissions are prepared for the non-root process.
+For durable uploads, set `OBJECT_STORAGE_ENABLED=true` and configure `S3_ENDPOINT`, `S3_REGION`, `S3_BUCKET`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY`, and optionally `S3_FORCE_PATH_STYLE=true`. Cloudflare R2 endpoints and other S3-compatible providers are supported. The application keeps `/uploads/<filename>` URLs and performs authorization in the existing backend route; credentials remain server-side. This feature is not considered configured until a provider bucket and credentials are verified.
+
+Until object storage is configured, treat `/app/uploads` as temporary.
 
 ## 7. Vercel frontend
 
@@ -171,7 +182,7 @@ Use a Render persistent disk mounted at `/app/uploads`, or migrate uploads to ob
 Set server-only `DAB_API_URL` to:
 
 ```text
-https://<render-service-host>/api/
+https://<back4app-service-host>/api/
 ```
 
 The source validates that this value has no credentials, query string or fragment. It accepts HTTPS or loopback HTTP.
@@ -179,7 +190,7 @@ The source validates that this value has no credentials, query string or fragmen
 Next.js server-side requests and the API proxy use `DAB_API_URL`. Socket.IO connects to the origin of the same URL:
 
 ```text
-https://<render-service-host>
+https://<back4app-service-host>
 ```
 
 Browser-exposed map variables:
@@ -201,6 +212,15 @@ Do not include a trailing slash. The backend Socket.IO CORS origin uses `CLIENT_
 
 The frontend API proxy rejects cross-origin mutation requests unless `Origin` matches `Host` and `x-dab: 1` is set.
 
+Socket.IO authentication uses the existing server-only access token:
+
+- The Vercel `/events/[job]` SSE route reads the HttpOnly cookie, validates the job on the Next.js server, and opens a server-side Socket.IO connection to Back4app.
+- The backend also accepts a `dab_access` (or `dab_demo_access`) Socket.IO cookie and server-provided `auth.token`.
+- JWTs are never returned to browser JavaScript or stored in Web Storage.
+- Private room joins are revalidated against the current database user and token version.
+
+Logout calls `/api/auth/logout` through the proxy and increments `token_version`, so existing tokens become unusable immediately.
+
 ## 9. Sentiment service
 
 The service is in `sentiment-service/`.
@@ -214,6 +234,8 @@ The service is in `sentiment-service/`.
 
 Startup downloads `distilbert-base-uncased-finetuned-sst-2-english` through Transformers. Provision sufficient memory and persistent model/cache storage. The container uses `/app/.cache/huggingface`.
 
+The model is an English DistilBERT sentiment classifier, not a validated Roman Urdu or multilingual automotive-domain classifier. It must remain optional, disabled until accuracy is evaluated, and must never be presented as authoritative for untranslated Roman Urdu text.
+
 Set backend `BERT_SERVICE_URL` to the service URL or configure the `bert.base_url` setting. Reviews remain queued when the service is unavailable.
 
 ## 10. ADB voice-agent
@@ -225,7 +247,7 @@ The voice agent is separate from the main backend and is in `backend/dab-adb-voi
 - Health: `/health`
 - Disabled unless `VOICE_CALL_ENABLED=true`
 
-It requires Windows, ADB, an authorized Android device and a speaker/telephony environment. It is therefore not appropriate for a standard Render Linux container.
+It requires Windows, ADB, an authorized Android device and a speaker/telephony environment. It is therefore not appropriate for a standard Back4app Linux container.
 
 Variables include:
 
@@ -263,7 +285,7 @@ After backend deployment:
 | SMTP configuration error | Production SMTP fields are incomplete |
 | Database connection failure | Wrong host, port, role, password, TLS or database name |
 | CORS or cookie failure | `CLIENT_URL` and Vercel origin differ |
-| Socket.IO connection failure | `DAB_API_URL` does not point to the Render origin |
+| Socket.IO connection failure | `DAB_API_URL` does not point to the Back4app origin |
 | Local API fallback in production | `DAB_API_URL` is missing on Vercel |
 | Upload disappears | Ephemeral filesystem was used |
 | Sentiment unavailable | `BERT_SERVICE_URL` is missing or not reachable |

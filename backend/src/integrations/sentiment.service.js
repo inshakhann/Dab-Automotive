@@ -5,7 +5,8 @@ async function analyzeWithBert(text,onAttempt=()=>{}){
  onAttempt();
  try{
  const key=await getSetting('bert.api_key');
- const response=await fetch(`${url.replace(/\/$/,'')}/predict`,{redirect:'error',method:'POST',headers:{'Content-Type':'application/json',...(key?{Authorization:`Bearer ${key}`}:{})},body:JSON.stringify({text}),signal:AbortSignal.timeout(5000)});
+ const timeoutMs=Number(process.env.BERT_TIMEOUT_MS)||5000;
+ const response=await fetch(`${url.replace(/\/$/,'')}/predict`,{redirect:'error',method:'POST',headers:{'Content-Type':'application/json',...(key?{Authorization:`Bearer ${key}`}:{})},body:JSON.stringify({text}),signal:AbortSignal.timeout(Math.min(Math.max(timeoutMs,100),30000))});
  if(!response.ok)return null;
  const data=await response.json();
  if(!['POSITIVE','NEGATIVE','NEUTRAL'].includes(data.sentiment_label)||!Number.isFinite(data.confidence_score)||data.confidence_score<0||data.confidence_score>1)return null;

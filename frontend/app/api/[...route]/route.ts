@@ -39,8 +39,6 @@ async function handler(
     );
     return res;
   };
-  if (path === "logout" && req.method === "POST")
-    return clear(NextResponse.json({ success: true }, { headers }));
   const upload =
     route[0] === "uploads" &&
     route.length === 2 &&

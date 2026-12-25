@@ -19,8 +19,8 @@ async function startServer() {
     const server = require('http').createServer(app);
     const io = require('./integrations/socket.service').attachSocket(server,app);
     let stopReminders=()=>{}, stopAnalysis=()=>{};
-    server.listen(PORT, () => {
-      console.log(`Backend running at http://localhost:${PORT}`);
+    server.listen(PORT, "0.0.0.0", () => {
+      console.log(`Backend running at http://localhost:${PORT} (0.0.0.0:${PORT})`);
       if(process.env.NODE_ENV !== 'test') stopAnalysis=require('./modules/reviews/retry').start();
       if(process.env.REMINDERS_ENABLED==='true') stopReminders=require('./modules/reminders/reminder.service').startReminderScheduler();
     });

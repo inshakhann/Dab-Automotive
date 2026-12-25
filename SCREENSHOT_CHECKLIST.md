@@ -20,11 +20,11 @@ Suggested filenames:
    - `/api/health` response
 9. `09-database-migration-verification.png`
    - `schema_migrations` verification
-10. `10-render-service-config.png`
+10. `10-back4app-service-config.png`
     - Docker service, port and health check
-11. `11-render-environment-variables.png`
+11. `11-back4app-environment-variables.png`
     - Variable names only; redact values
-12. `12-render-persistent-storage.png`
+12. `12-back4app-persistent-storage.png`
     - `/app/uploads` disk configuration
 13. `13-vercel-project-config.png`
     - Next.js framework and root directory

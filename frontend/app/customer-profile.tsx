@@ -1,10 +1,15 @@
 "use client";
 import { Word, saveLanguage } from "../lib/language";
 import { api, Form, Link, useData, choose, Read } from "./ui";
+import { useEffect } from "react";
+import { useAppDispatch, useAppSelector } from "../lib/hooks";
+import { fetchCustomer, saveCustomer } from "../lib/features/customer/customerSlice";
 
 export default function CustomerProfile({ customer }: { customer: boolean }) {
-  const p = useData(customer ? "customers/me" : "");
-  const create = p.error?.status === 404;
+  const dispatch=useAppDispatch();
+  const p=useAppSelector((state)=>state.customer);
+  useEffect(()=>{if(customer)dispatch(fetchCustomer());},[dispatch,customer]);
+  const create=!p.loading&&p.profile===undefined;
 
   return (
     <>
@@ -31,22 +36,20 @@ export default function CustomerProfile({ customer }: { customer: boolean }) {
         )}
       </Read>
       {customer &&
-        (create || !p.wait ? (
+        (p.loading ? null : (
           <section className="card stack">
             <h2 className="h3"><Word>Garage profile</Word></h2>
             <Form
               fields={["address?", "city?"]}
-              initial={p.data.data}
+              initial={p.profile}
               submit={create ? "Activate garage" : "Save address"}
               run={async (v) => {
-                await api("customers/me", create ? "POST" : "PATCH", v);
-                p.refresh();
+                await dispatch(saveCustomer({create,payload:v})).unwrap();
+                dispatch(fetchCustomer());
               }}
             />
             <Link to="garage">My garage</Link>
           </section>
-        ) : (
-          p.wait
         ))}
     </>
   );

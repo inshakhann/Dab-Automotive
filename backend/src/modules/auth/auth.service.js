@@ -140,7 +140,12 @@ async function loginUser(data) {
   };
 }
 
+async function revokeTokens(userId) {
+  await authRepository.revokeUserTokens(userId);
+}
+
 module.exports = {
   registerUser,
   loginUser,
+  revokeTokens,
 };

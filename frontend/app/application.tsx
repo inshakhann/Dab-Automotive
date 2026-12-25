@@ -27,6 +27,8 @@ import {
   Act,
 } from "./ui";
 import { WorkshopInfo } from "./workshop-info";
+import { useAppDispatch, useAppSelector } from "../lib/hooks";
+import { login } from "../lib/features/auth/authSlice";
 import { Capacity } from "./workshop-history";
 import Workshop from "./workshop";
 import Store from "./store";
@@ -36,6 +38,8 @@ import Community from "./community";
 
 function Login() {
   const tr=useTranslate();
+  const dispatch=useAppDispatch();
+  const auth=useAppSelector((state)=>state.auth);
   const [mode, set] = useState("login"),
     [email, save] = useState(""),
     [notice, say] = useState("");
@@ -54,6 +58,7 @@ function Login() {
               : "Welcome back")}
       </h2>
       {notice && <p role="status">{notice}</p>}
+      {auth.error && <p role="alert">{auth.error}</p>}
       {signup && <p><Word>Staff accounts require approval before sign-in.</Word></p>}
       <Form
         key={mode}
@@ -90,7 +95,10 @@ function Login() {
         run={async (v) => {
           if (reset && v.new_password !== v.confirm_password)
             throw Error("Passwords must match.");
-          const r = await api("auth/" + mode, "POST", v);
+          const r =
+            mode === "login"
+              ? await dispatch(login({ email: v.email, password: v.password })).unwrap()
+              : await api("auth/" + mode, "POST", v);
           save(v.email);
           if (mode === "login") {
             location.replace("/");

@@ -114,7 +114,19 @@ app.get('/uploads/:filename',authenticate,async(req,res,next)=>{
  const {rows}=await require('./config/db').query('SELECT job_card_id FROM job_photos WHERE photo_url=$1',[`/uploads/${req.params.filename}`]);
  if(!rows.length) return res.status(404).json({success:false,message:'Photo not found.'});
  await require('./middleware/resource-access').canAccessJob(req.user,rows[0].job_card_id);
- res.sendFile(req.params.filename,{root:require('path').join(__dirname,'../uploads'),dotfiles:'deny'},err=>{if(err)next(err);});
+ const storage=require('./integrations/storage.service');
+ const upload=await storage.getUpload(req.params.filename);
+ if(!upload)return res.status(404).json({success:false,message:'Photo not found.'});
+ res.setHeader('Cache-Control','private, no-store');
+ res.setHeader('X-Content-Type-Options','nosniff');
+ res.setHeader('Content-Type',upload.contentType);
+ if(upload.localPath)return res.sendFile(upload.localPath,{dotfiles:'deny'});
+ if(upload.body){
+  if(typeof upload.body[Symbol.asyncIterator]!=='function')return res.status(500).json({success:false,message:'Stored file could not be read.'});
+  for await(const chunk of upload.body)res.write(chunk);
+  return res.end();
+ }
+ return res.status(404).json({success:false,message:'Photo not found.'});
  }catch(e){next(e);}
 });
 

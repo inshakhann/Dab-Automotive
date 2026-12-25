@@ -36,6 +36,7 @@ jobs:
       PGUSER: postgres
       PGPASSWORD: postgres
       TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/dab_automotive_test
+      DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/dab_automotive_test
       JWT_SECRET: ci-only-jwt-secret-that-is-at-least-32-bytes
       OTP_SECRET: ci-only-otp-secret-that-is-at-least-32-bytes
       SETTINGS_ENCRYPTION_KEY: "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"

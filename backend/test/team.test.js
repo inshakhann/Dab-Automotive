@@ -146,6 +146,9 @@ test('Combined team workflows',async t=>{
   });
   await t.test('authenticated live tracking, state machine, completion, invoice and private PDF',async()=>{
    const {io:connect}=require('socket.io-client');
+   const unauth=connect(base,{transports:['websocket']});clients.push(unauth);
+   const unauthError=await new Promise(resolve=>unauth.once('connect_error',error=>resolve(error)));
+   assert.ok(unauthError);
    const sock=connect(base,{auth:{token:customer.token},transports:['websocket']});clients.push(sock);
    await new Promise((resolve,reject)=>{sock.once('connect',resolve);sock.once('connect_error',reject);});
    assert.equal((await sock.emitWithAck('join_job',job.id)).success,true);

@@ -1,5 +1,6 @@
 import {cookies} from "next/headers";
 import {LanguageProvider} from "../lib/language";
+import StoreProvider from "../lib/StoreProvider";
 import localFont from "next/font/local";
 import "./theme.css";
 import "./layout.css";
@@ -39,7 +40,11 @@ export default async function RootLayout({
       lang={urdu?"ur":"en"} dir={urdu?"rtl":"ltr"}
       className={[display.variable, body.variable, mono.variable].join(" ")}
     >
-      <body><LanguageProvider urdu={urdu}>{children}</LanguageProvider></body>
+      <body>
+        <StoreProvider>
+          <LanguageProvider urdu={urdu}>{children}</LanguageProvider>
+        </StoreProvider>
+      </body>
     </html>
   );
 }

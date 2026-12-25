@@ -2,9 +2,13 @@
 import {Word} from "../lib/language";
 import { Translation, WorkshopInfo } from "./workshop-info";
 import { PickupMap } from "./pickup-map";
-import { useState, useRef } from "react";
+import { useEffect, useState, useRef } from "react";
 import { Act, api, choose, Facts, Form, go, Link, List, money, options, today, useData, when, type Row } from "./ui";
 import type { Role } from "../lib/navigation";
+import { useAppDispatch, useAppSelector } from "../lib/hooks";
+import { fetchVehicles } from "../lib/features/vehicles/vehicleSlice";
+import { fetchPackages } from "../lib/features/services/serviceSlice";
+import { createBooking, rescheduleBooking } from "../lib/features/booking/bookingSlice";
 export function Catalogue({ role }: { role: Role }) {
   const owner = role === "owner";
   const services = useData(owner ? "services?limit=100" : "");
@@ -136,8 +140,12 @@ export function Catalogue({ role }: { role: Role }) {
 }
 export function Booking({ id, current }: { id?: number; current?: Row }) {
   const [selection, set] = useState<Row>();
-  const cars = useData(current ? "" : "vehicles?limit=100"),
-    packages = useData(current ? "" : "packages?limit=100");
+  const dispatch=useAppDispatch();
+  const cars=useAppSelector((state)=>state.vehicles);
+  const packages=useAppSelector((state)=>state.services);
+  useEffect(()=>{
+    if(!current){dispatch(fetchVehicles());dispatch(fetchPackages());}
+  },[dispatch,current]);
   const slots = useData(
     selection
       ? "bookings/slots?" +
@@ -147,10 +155,10 @@ export function Booking({ id, current }: { id?: number; current?: Row }) {
           })
       : "",
   );
-  if (cars.wait || packages.wait) return cars.wait || packages.wait;
-  if (!current && !cars.list.length)
+  if (cars.loading || packages.loading) return null;
+  if (!current && !cars.items.length)
     return <Link to="vehicles"><Word>Add a vehicle first</Word></Link>;
-  if (!current && !packages.list.length)
+  if (!current && !packages.packages.length)
     return <p><Word>No active packages are available.</Word></p>;
   return (
     <section className="card stack">
@@ -162,14 +170,14 @@ export function Booking({ id, current }: { id?: number; current?: Row }) {
             : [
                 choose(
                   "vehicleId",
-                  options(cars.list, "vehicle_id", "plate_no"),
+                  options(cars.items, "vehicle_id", "plate_no"),
                   "Vehicle",
                 ),
                 choose(
                   "packageId",
-                  packages.list.map((r) => [
-                    r.package_id,
-                    r.name + " · " + money(r.price),
+                  packages.packages.map((r) => [
+                    r.package_id as number,
+                    String(r.name) + " · " + money(Number(r.price)),
                   ]),
                   "Package",
                 ),
@@ -202,17 +210,18 @@ export function Booking({ id, current }: { id?: number; current?: Row }) {
               submit={current ? "Reschedule" : "Book appointment"}
               quiet
               run={async (v) => {
-                await api(
-                  current ? "bookings/" + current.booking_id : "bookings",
-                  current ? "PUT" : "POST",
-                  current
-                    ? v
-                    : {
-                        ...v,
-                        vehicleId: +selection.vehicleId,
-                        packageId: +selection.packageId,
-                      },
-                );
+                if (current) {
+                  await dispatch(rescheduleBooking({
+                    id: current.booking_id,
+                    payload: v,
+                  })).unwrap();
+                } else {
+                  await dispatch(createBooking({
+                    ...v,
+                    vehicleId: +selection.vehicleId,
+                    packageId: +selection.packageId,
+                  })).unwrap();
+                }
                 go("myBookings");
               }}
             />

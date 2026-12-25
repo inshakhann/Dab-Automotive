@@ -53,6 +53,47 @@ test("BERT rejects missing confidence and preserves zero", async t => {
   for (score of [null, false, "", 1.1]) assert.equal(await analyze("review"), null);
 });
 
+test("S3-compatible storage supports mocked upload, read and delete", async t => {
+  const sent = [];
+  class S3Client {
+    async send(command) {
+      sent.push(command);
+      if (command.constructor.name === "GetObjectCommand")
+        return { Body: command.key === "missing" ? null : { [Symbol.asyncIterator]: async function* () { yield Buffer.from("fixture"); } }, ContentType: "image/png" };
+    }
+  }
+  class PutObjectCommand { constructor(input) { Object.assign(this, input); this.constructorName = "PutObjectCommand"; } }
+  class GetObjectCommand { constructor(input) { Object.assign(this, input); this.constructorName = "GetObjectCommand"; } }
+  class DeleteObjectCommand { constructor(input) { Object.assign(this, input); this.constructorName = "DeleteObjectCommand"; } }
+  const load = Module._load;
+  t.mock.method(Module, "_load", function (id, ...args) {
+    if (id === "@aws-sdk/client-s3")
+      return { S3Client, PutObjectCommand, GetObjectCommand, DeleteObjectCommand };
+    return load.call(this, id, ...args);
+  });
+  Object.assign(process.env, {
+    OBJECT_STORAGE_ENABLED: "true",
+    S3_ENDPOINT: "https://example.r2.cloudflarestorage.com",
+    S3_REGION: "auto",
+    S3_BUCKET: "fixture",
+    S3_ACCESS_KEY_ID: "fixture",
+    S3_SECRET_ACCESS_KEY: "fixture",
+  });
+  const storagePath = require.resolve("../src/integrations/storage.service");
+  delete require.cache[storagePath];
+  const storage = require(storagePath);
+  const saved = await storage.saveUpload({ originalname: "photo.png", mimetype: "image/png", buffer: Buffer.from("fixture") });
+  assert.match(saved.photoUrl, /^\/uploads\/photo-[\w-]+\.png$/);
+  const filename = saved.filename;
+  const read = await storage.getUpload(filename);
+  assert.equal(read.contentType, "image/png");
+  await storage.deleteUpload(filename);
+  assert.equal(sent.filter(command => command.constructorName === "PutObjectCommand").length, 1);
+  assert.equal(sent.filter(command => command.constructorName === "GetObjectCommand").length, 1);
+  assert.equal(sent.filter(command => command.constructorName === "DeleteObjectCommand").length, 1);
+  assert.equal(await storage.getUpload("../secret"), null);
+});
+
 test("WhatsApp skips disabled delivery and includes only configured maps", async t => {
   const wa = adapter("whatsapp");
   process.env.WHATSAPP_ENABLED = "false";

@@ -96,18 +96,20 @@ const uploadPhoto = async (req, res, next) => {
         if (!req.file) {
             return res.status(400).json({ success: false, message: "No photo uploaded" });
         }
-        const bytes=await require('node:fs/promises').readFile(req.file.path);
+        const bytes=req.file.buffer || await require('node:fs/promises').readFile(req.file.path);
         const valid = req.file.mimetype==='image/png' ? bytes.subarray(0,8).equals(Buffer.from([137,80,78,71,13,10,26,10])) : req.file.mimetype==='image/jpeg' ? bytes[0]===255&&bytes[1]===216&&bytes[2]===255 : bytes.toString('ascii',0,4)==='RIFF'&&bytes.toString('ascii',8,12)==='WEBP';
         if(!valid)throw require('../../../common/errors').httpError(400,'File contents do not match the image type.');
         if(req.body.caption && (typeof req.body.caption!=='string'||req.body.caption.length>1000))throw require('../../../common/errors').httpError(400,'Caption must be at most 1000 characters.');
-        const photoUrl = `/uploads/${req.file.filename}`;
+        const storage=require('../../../integrations/storage.service');
+        const saved=await storage.saveUpload(req.file);
+        const photoUrl=saved.photoUrl;
         const uploadedBy = req.user.id;
         const caption = req.body.caption || null;
         const photo = await jobsService.savePhoto(jobId, photoUrl, uploadedBy, caption);
         await refreshProgress(req,jobId,'photo');
         res.status(201).json({ success: true, message: "Photo uploaded", data: photo });
     } catch (error) {
-        if(req.file)await require("node:fs/promises").unlink(req.file.path).catch(()=>{});
+        if(req.file?.path)await require("node:fs/promises").unlink(req.file.path).catch(()=>{});
         return next(error);
     }
 };
