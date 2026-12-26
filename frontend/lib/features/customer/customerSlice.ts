@@ -9,7 +9,7 @@ export const fetchCustomer = createAsyncThunk(
 export const saveCustomer = createAsyncThunk(
   "customer/save",
   async ({ create, payload }: { create: boolean; payload: ApiRow }) =>
-    apiRequest("customers/me", create ? "POST" : "PATCH", payload),
+    (await apiRequest("customers/me", create ? "POST" : "PATCH", payload)).data as ApiRow,
 );
 
 const customerSlice = createSlice({
@@ -31,7 +31,7 @@ const customerSlice = createSlice({
         state.error = action.error.message;
       })
       .addCase(saveCustomer.fulfilled, (state, action) => {
-        state.profile = action.payload.data as ApiRow;
+        state.profile = action.payload;
         state.loading = false;
         state.error = undefined;
       })

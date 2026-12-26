@@ -85,12 +85,18 @@ async function getUpload(filename) {
           : "image/jpeg",
     };
   }
-  const result = await s3().send(
-    new S3Commands.GetObjectCommand({
-      Bucket: process.env.S3_BUCKET,
-      Key: filename,
-    }),
-  );
+  let result;
+  try {
+    result = await s3().send(
+      new S3Commands.GetObjectCommand({
+        Bucket: process.env.S3_BUCKET,
+        Key: filename,
+      }),
+    );
+  } catch (error) {
+    if (error.name === "NoSuchKey" || error.Code === "NoSuchKey") return null;
+    throw error;
+  }
   return {
     body: result.Body,
     contentType: result.ContentType || "application/octet-stream",

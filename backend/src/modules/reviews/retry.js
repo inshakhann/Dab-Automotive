@@ -45,7 +45,12 @@ function start() {
     if (busy) return;
     busy = true;
     try { await retryOne(); }
-    catch { console.warn("Review analysis retry unavailable. Check database migrations."); }
+    catch (error) {
+      console.warn(
+        "Review analysis retry unavailable. Check database migrations.",
+        error.code || error.name || "unknown error",
+      );
+    }
     finally { busy = false; }
   }, 15000);
   timer.unref();

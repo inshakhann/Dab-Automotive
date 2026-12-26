@@ -58,8 +58,12 @@ test("S3-compatible storage supports mocked upload, read and delete", async t =>
   class S3Client {
     async send(command) {
       sent.push(command);
-      if (command.constructor.name === "GetObjectCommand")
-        return { Body: command.key === "missing" ? null : { [Symbol.asyncIterator]: async function* () { yield Buffer.from("fixture"); } }, ContentType: "image/png" };
+      if (command.constructor.name === "GetObjectCommand") {
+        if (command.Key === "missing") {
+          throw Object.assign(new Error("not found"), { name: "NoSuchKey" });
+        }
+        return { Body: { [Symbol.asyncIterator]: async function* () { yield Buffer.from("fixture"); } }, ContentType: "image/png" };
+      }
     }
   }
   class PutObjectCommand { constructor(input) { Object.assign(this, input); this.constructorName = "PutObjectCommand"; } }
@@ -87,9 +91,10 @@ test("S3-compatible storage supports mocked upload, read and delete", async t =>
   const filename = saved.filename;
   const read = await storage.getUpload(filename);
   assert.equal(read.contentType, "image/png");
+  assert.equal(await storage.getUpload("missing"), null);
   await storage.deleteUpload(filename);
   assert.equal(sent.filter(command => command.constructorName === "PutObjectCommand").length, 1);
-  assert.equal(sent.filter(command => command.constructorName === "GetObjectCommand").length, 1);
+  assert.equal(sent.filter(command => command.constructorName === "GetObjectCommand").length, 2);
   assert.equal(sent.filter(command => command.constructorName === "DeleteObjectCommand").length, 1);
   assert.equal(await storage.getUpload("../secret"), null);
 });
@@ -98,8 +103,12 @@ test("WhatsApp skips disabled delivery and includes only configured maps", async
   const wa = adapter("whatsapp");
   process.env.WHATSAPP_ENABLED = "false";
   assert.ok((await wa.sendBookingWhatsAppReminder({})).skipped);
-  let body;
+  let body, browserArgs;
   class Client extends EventEmitter {
+    constructor(options) {
+      super();
+      browserArgs = options.puppeteer.args;
+    }
     async initialize() { this.emit("ready"); }
     async sendMessage(id, message) { body = message; }
   }
@@ -112,6 +121,8 @@ test("WhatsApp skips disabled delivery and includes only configured maps", async
   process.env.WHATSAPP_ENABLED = "true";
   delete process.env.WORKSHOP_MAP_URL;
   wa.initWhatsApp();
+  assert.equal(browserArgs.includes("--no-sandbox"), false);
+  assert.equal(browserArgs.includes("--disable-setuid-sandbox"), false);
   const reminder = { phone: "03000000000", startTime: 0 };
   await wa.sendBookingWhatsAppReminder(reminder);
   assert.doesNotMatch(body, /maps.google.com/);

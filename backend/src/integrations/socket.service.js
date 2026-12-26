@@ -1,12 +1,13 @@
 const {Server}=require('socket.io');
 const {verifyAccessToken}=require('../config/jwt');
-const {findUserById}=require('../modules/auth/auth.repository');
+const {findUserById,findWorkerStatusByUserId}=require('../modules/auth/auth.repository');
 const {canAccessJob}=require('../middleware/resource-access');
 async function socketUser(token){
  const payload=verifyAccessToken(token);
  const id=Number(payload.sub);if(!Number.isInteger(id)||id<1||id>2147483647)throw new Error('Invalid session.');
  const user=await findUserById(id);
  if(!user||user.status!=='active'||user.token_version!==payload.token_version)throw new Error('Invalid session.');
+ if(user.role==='mechanic'&&await findWorkerStatusByUserId(id)==='Inactive')throw new Error('Invalid session.');
  return user;
 }
 function attachSocket(server,app){

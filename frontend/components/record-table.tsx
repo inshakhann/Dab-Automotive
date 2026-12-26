@@ -7,10 +7,10 @@ import {
   useState,
   type ReactNode,
 } from "react";
-import { LayoutGroup, motion, useReducedMotion } from "framer-motion";
+import { LayoutGroup, motion } from "framer-motion";
 import { ArrowLeft, ArrowUpRight } from "lucide-react";
 import { Button } from "./controls";
-import { DataTable, Reveal, timing } from "./motion";
+import { DataTable, Reveal, timing, useHydratedReducedMotion } from "./motion";
 
 export function RecordTable<T>({
   label,
@@ -32,7 +32,7 @@ export function RecordTable<T>({
   backLabel?: string;
 }) {
   const scope = useId();
-  const reduce = useReducedMotion();
+  const reduce = useHydratedReducedMotion();
   const [selected, select] = useState<string>();
   const current = items.find((item) => keyOf(item) === selected);
   const trigger = useRef<string>("");

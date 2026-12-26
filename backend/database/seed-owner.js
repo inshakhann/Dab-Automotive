@@ -1,8 +1,13 @@
 const path = require("path");
 
-require("dotenv").config({
-  path: path.join(__dirname, "..", ".env"),
-});
+if (
+  process.env.NODE_ENV !== "production" &&
+  process.env.DAB_SKIP_DOTENV !== "1"
+) {
+  require("dotenv").config({
+    path: path.join(__dirname, "..", ".env"),
+  });
+}
 
 const bcrypt = require("bcrypt");
 const pool = require("../src/config/db");

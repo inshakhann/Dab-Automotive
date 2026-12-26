@@ -73,7 +73,10 @@ const findAvailableBaysForRange = async (db, startTime, endTime, excludeBookingI
 
 const upsertBookingReminders = async (client, bookingId, startTime) => {
   const start = new Date(startTime);
-  await client.query("UPDATE reminders SET status='cancelled' WHERE booking_id=$1 AND status IN ('pending','failed')",[bookingId]);
+  await client.query(
+    "UPDATE reminders SET status='cancelled', retry_after=NULL WHERE booking_id=$1 AND status IN ('pending','failed')",
+    [bookingId],
+  );
 
   for (const reminder of [
     { type: "24_hours", hours: 24 },
@@ -89,7 +92,20 @@ const upsertBookingReminders = async (client, bookingId, startTime) => {
          scheduled_at = EXCLUDED.scheduled_at,
          status = CASE WHEN EXCLUDED.scheduled_at > CURRENT_TIMESTAMP THEN 'pending' ELSE 'cancelled' END,
          sent_at = NULL,
-         retry_count = 0, channel_results = '{}'`,
+         retry_count = 0,
+         retry_after = NULL,
+         channel_results = CASE
+           WHEN reminders.delivery_claim_token IS NULL THEN '{}'::jsonb
+           ELSE COALESCE(
+             (
+               SELECT jsonb_object_agg(channel.key, '"unknown"'::jsonb)
+               FROM jsonb_each(reminders.channel_results) AS channel(key, value)
+               WHERE channel.value = '"sending"'::jsonb
+             ),
+             '{}'::jsonb
+           )
+         END,
+         delivery_generation = reminders.delivery_generation + 1`,
       [bookingId, reminder.type, scheduledAt]
     );
   }

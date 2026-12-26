@@ -1,10 +1,23 @@
 "use client";
 
 import { animate, useReducedMotion } from "framer-motion";
-import { useLayoutEffect, useRef, type ReactNode } from "react";
+import {
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
 
 export const ease = [0.2, 0.75, 0.25, 1] as const;
 export const timing = { duration: 0.25, ease };
+
+export function useHydratedReducedMotion() {
+  const preference = useReducedMotion();
+  const [hydrated, setHydrated] = useState(false);
+  useEffect(() => setHydrated(true), []);
+  return hydrated && preference === true;
+}
 
 // Keep the server-rendered document readable before hydration and without JS.
 export function Reveal({

@@ -6,13 +6,20 @@ const path=require('node:path');
 if(!process.env.TEST_DATABASE_URL)throw new Error('TEST_DATABASE_URL is required.');
 const testUrl=new URL(process.env.TEST_DATABASE_URL);
 if(!testUrl.pathname.endsWith('_test'))throw new Error('Use a disposable *_test database.');
+if(!['127.0.0.1','::1','[::1]'].includes(testUrl.hostname)||!testUrl.port||testUrl.port==='5432')throw new Error('Use a disposable PostgreSQL container bound to a non-default loopback port.');
 const schema='talha_'+crypto.randomBytes(6).toString('hex');
 const setup=new Pool({connectionString:process.env.TEST_DATABASE_URL});
-Object.assign(process.env,{NODE_ENV:'test',PGHOST:testUrl.hostname,PGPORT:testUrl.port,PGUSER:decodeURIComponent(testUrl.username),PGPASSWORD:decodeURIComponent(testUrl.password),PGDATABASE:testUrl.pathname.slice(1),PGOPTIONS:`-c search_path=${schema}`,JWT_SECRET:crypto.randomBytes(32).toString('hex'),OTP_SECRET:crypto.randomBytes(32).toString('hex'),SETTINGS_ENCRYPTION_KEY:crypto.randomBytes(32).toString('hex'),MAIL_MODE:'test',REMINDERS_ENABLED:'false'});
+Object.assign(process.env,{NODE_ENV:'test',DATABASE_URL:process.env.TEST_DATABASE_URL,PGHOST:testUrl.hostname,PGPORT:testUrl.port,PGUSER:decodeURIComponent(testUrl.username),PGPASSWORD:decodeURIComponent(testUrl.password),PGDATABASE:testUrl.pathname.slice(1),PGOPTIONS:`-c search_path=${schema}`,JWT_SECRET:crypto.randomBytes(32).toString('hex'),OTP_SECRET:crypto.randomBytes(32).toString('hex'),SETTINGS_ENCRYPTION_KEY:crypto.randomBytes(32).toString('hex'),MAIL_MODE:'test',REMINDERS_ENABLED:'false'});
 const mail=require('../src/integrations/email.service');
 let emailAttempts = 0, whatsappAttempts = 0, failEmail = false;
+let emailError = null, emailGate = null, emailStarted = null;
 mail.sendBookingReminder = async () => {
   emailAttempts++;
+  if (emailGate) {
+    emailStarted();
+    await emailGate;
+  }
+  if (emailError) throw emailError;
   if (failEmail) throw new Error("Simulated SMTP rejection");
 };
 const whatsapp = require("../src/integrations/whatsapp.service");
@@ -47,6 +54,28 @@ const createdBookingIds = [];
 const createdVehicleIds = [];
 const createdCustomerIds = [];
 const createdUserIds = [];
+
+async function makeDueReminder(bookingId, reminderType = "24_hours") {
+  const { rows: [reminder] } = await pool.query(
+    `INSERT INTO reminders
+       (booking_id, reminder_type, scheduled_at, status, alert_date)
+     VALUES ($1, $2, CURRENT_TIMESTAMP, 'pending', CURRENT_DATE)
+     ON CONFLICT (booking_id, reminder_type, alert_date)
+     DO UPDATE SET
+       scheduled_at = CURRENT_TIMESTAMP,
+       status = 'pending',
+       sent_at = NULL,
+       retry_count = 0,
+       retry_after = NULL,
+       channel_results = '{}',
+       delivery_generation = reminders.delivery_generation + 1,
+       delivery_claim_token = NULL,
+       delivery_lease_until = NULL
+     RETURNING reminder_id`,
+    [bookingId, reminderType],
+  );
+  return reminder.reminder_id;
+}
 
 const api = async (path, { method = "GET", token, body } = {}) => {
   const headers = { "Content-Type": "application/json" };
@@ -419,6 +448,10 @@ test("8. Booking reminders retry only failed channels on later cycles", async ()
     assert.deepEqual(first.channel_results, {
       email: "accepted", whatsapp: "failed", voice: "disabled", in_app: "created"
     });
+    await pool.query(
+      "UPDATE reminders SET retry_after=CURRENT_TIMESTAMP - INTERVAL '1 second' WHERE reminder_id=$1",
+      [entry.reminder_id],
+    );
     await cycle("sent");
     await processDueReminders();
     const final = await read();
@@ -452,7 +485,15 @@ test("9. Stop after three failed email attempts and clear results on reschedule"
   assert.deepEqual(fresh.channel_results, {});
   assert.equal(fresh.retry_count, 0);
   assert.equal(fresh.sent_at, null);
-  for (let cycle = 0; cycle < 4; cycle++) await processDueReminders();
+  for (let cycle = 0; cycle < 4; cycle++) {
+    if (cycle > 0) {
+      await pool.query(
+        "UPDATE reminders SET retry_after=CURRENT_TIMESTAMP - INTERVAL '1 second' WHERE booking_id=$1 AND reminder_type='2_hours'",
+        [bookingId],
+      );
+    }
+    await processDueReminders();
+  }
   const { rows: [failed] } = await pool.query("SELECT * FROM reminders WHERE reminder_id=$1", [fresh.reminder_id]);
   assert.equal(failed.status, "failed");
   assert.equal(failed.retry_count, 3);
@@ -479,8 +520,242 @@ test("10. Both offsets deliver in-app and mock email once and ignore cancelled b
    assert.equal(r.channel_results.in_app,'created');
  }
  await pool.query("UPDATE service_bookings SET status='cancelled' WHERE booking_id=$1",[id]);
- await pool.query("UPDATE reminders SET status='pending',channel_results='{}',scheduled_at=now() WHERE booking_id=$1",[id]);
+ await pool.query("UPDATE reminders SET status='pending',channel_results='{}',scheduled_at=now(),retry_after=NULL,delivery_claim_token=NULL,delivery_lease_until=NULL WHERE booking_id=$1",[id]);
  await processDueReminders();
  assert.equal(emailAttempts-before,2);
  assert.equal((await pool.query("SELECT count(*)::int AS n FROM reminders WHERE booking_id=$1 AND channel_results<>'{}'",[id])).rows[0].n,0);
+});
+
+test("11. Concurrent reminder workers claim once and release booking row locks before sending", async () => {
+  const { processDueReminders } = require("../src/modules/reminders/reminder.service");
+  const previousOwnerAlerts = process.env.OWNER_ALERTS_ENABLED;
+  const previousEmailEnabled = process.env.BOOKING_EMAIL_ENABLED;
+  const previousWhatsAppEnabled = process.env.WHATSAPP_ENABLED;
+  const previousVoiceEnabled = process.env.VOICE_CALL_ENABLED;
+  process.env.OWNER_ALERTS_ENABLED = "false";
+  process.env.BOOKING_EMAIL_ENABLED = "true";
+  process.env.WHATSAPP_ENABLED = "false";
+  process.env.VOICE_CALL_ENABLED = "false";
+  const { rows: [booking] } = await pool.query(
+    "SELECT booking_id FROM service_bookings WHERE status IN ('pending','confirmed') ORDER BY booking_id DESC LIMIT 1",
+  );
+  assert.ok(booking);
+  const reminderId = await makeDueReminder(booking.booking_id);
+  let release;
+  let started;
+  emailGate = new Promise((resolve) => { release = resolve; });
+  const providerStarted = new Promise((resolve) => { started = resolve; });
+  emailStarted = started;
+  const before = emailAttempts;
+  let bookingUpdate;
+  let firstWorker;
+  try {
+    firstWorker = processDueReminders();
+    await providerStarted;
+    const secondWorker = processDueReminders();
+    await secondWorker;
+    assert.equal(emailAttempts - before, 1);
+
+    let updateFinished = false;
+    bookingUpdate = pool.query(
+      "UPDATE service_bookings SET updated_at=CURRENT_TIMESTAMP WHERE booking_id=$1",
+      [booking.booking_id],
+    ).then(() => { updateFinished = true; });
+    await Promise.race([
+      bookingUpdate,
+      new Promise((resolve) => setTimeout(resolve, 1000)),
+    ]);
+    assert.equal(updateFinished, true, "booking row remained locked during provider call");
+  } finally {
+    release?.();
+    if (firstWorker) await firstWorker;
+    if (bookingUpdate) await bookingUpdate;
+    emailGate = null;
+    emailStarted = null;
+    if (previousOwnerAlerts === undefined) delete process.env.OWNER_ALERTS_ENABLED;
+    else process.env.OWNER_ALERTS_ENABLED = previousOwnerAlerts;
+    if (previousEmailEnabled === undefined) delete process.env.BOOKING_EMAIL_ENABLED;
+    else process.env.BOOKING_EMAIL_ENABLED = previousEmailEnabled;
+    if (previousWhatsAppEnabled === undefined) delete process.env.WHATSAPP_ENABLED;
+    else process.env.WHATSAPP_ENABLED = previousWhatsAppEnabled;
+    if (previousVoiceEnabled === undefined) delete process.env.VOICE_CALL_ENABLED;
+    else process.env.VOICE_CALL_ENABLED = previousVoiceEnabled;
+  }
+
+  const { rows: [result] } = await pool.query(
+    "SELECT * FROM reminders WHERE reminder_id=$1",
+    [reminderId],
+  );
+  assert.equal(emailAttempts - before, 1);
+  assert.equal(result.status, "sent");
+  assert.equal(result.channel_results.email, "accepted");
+  assert.equal(result.delivery_claim_token, null);
+  assert.equal(result.delivery_lease_until, null);
+});
+
+test("12. Ambiguous provider timeouts are recorded and never automatically resent", async () => {
+  const { processDueReminders } = require("../src/modules/reminders/reminder.service");
+  const previousOwnerAlerts = process.env.OWNER_ALERTS_ENABLED;
+  const previousWhatsAppEnabled = process.env.WHATSAPP_ENABLED;
+  const previousVoiceEnabled = process.env.VOICE_CALL_ENABLED;
+  process.env.OWNER_ALERTS_ENABLED = "false";
+  process.env.WHATSAPP_ENABLED = "false";
+  process.env.VOICE_CALL_ENABLED = "false";
+  const { rows: [booking] } = await pool.query(
+    "SELECT booking_id FROM service_bookings WHERE status IN ('pending','confirmed') ORDER BY booking_id DESC LIMIT 1",
+  );
+  const reminderId = await makeDueReminder(booking.booking_id);
+  const before = emailAttempts;
+  emailError = Object.assign(new Error("synthetic timeout"), { code: "ETIMEDOUT" });
+  try {
+    await processDueReminders();
+    let { rows: [result] } = await pool.query(
+      "SELECT * FROM reminders WHERE reminder_id=$1",
+      [reminderId],
+    );
+    assert.equal(result.status, "failed");
+    assert.equal(result.channel_results.email, "unknown");
+    assert.equal(result.retry_count, 0);
+    assert.equal(result.retry_after, null);
+
+    emailError = null;
+    await processDueReminders();
+    result = (await pool.query(
+      "SELECT * FROM reminders WHERE reminder_id=$1",
+      [reminderId],
+    )).rows[0];
+    assert.equal(result.channel_results.email, "unknown");
+    assert.equal(emailAttempts - before, 1);
+  } finally {
+    emailError = null;
+    if (previousOwnerAlerts === undefined) delete process.env.OWNER_ALERTS_ENABLED;
+    else process.env.OWNER_ALERTS_ENABLED = previousOwnerAlerts;
+    if (previousWhatsAppEnabled === undefined) delete process.env.WHATSAPP_ENABLED;
+    else process.env.WHATSAPP_ENABLED = previousWhatsAppEnabled;
+    if (previousVoiceEnabled === undefined) delete process.env.VOICE_CALL_ENABLED;
+    else process.env.VOICE_CALL_ENABLED = previousVoiceEnabled;
+  }
+});
+
+test("13. Expired in-flight claims become unknown instead of replaying the provider call", async () => {
+  const { processDueReminders } = require("../src/modules/reminders/reminder.service");
+  const previousOwnerAlerts = process.env.OWNER_ALERTS_ENABLED;
+  const previousEmailEnabled = process.env.BOOKING_EMAIL_ENABLED;
+  const previousWhatsAppEnabled = process.env.WHATSAPP_ENABLED;
+  const previousVoiceEnabled = process.env.VOICE_CALL_ENABLED;
+  process.env.OWNER_ALERTS_ENABLED = "false";
+  process.env.BOOKING_EMAIL_ENABLED = "true";
+  process.env.WHATSAPP_ENABLED = "false";
+  process.env.VOICE_CALL_ENABLED = "false";
+  const { rows: [booking] } = await pool.query(
+    "SELECT booking_id FROM service_bookings WHERE status IN ('pending','confirmed') ORDER BY booking_id DESC LIMIT 1",
+  );
+  const reminderId = await makeDueReminder(booking.booking_id);
+  const before = emailAttempts;
+  await pool.query(
+    `UPDATE reminders
+     SET channel_results=$2,
+         delivery_claim_token=$3::uuid,
+         delivery_lease_until=CURRENT_TIMESTAMP - INTERVAL '1 second'
+     WHERE reminder_id=$1`,
+    [
+      reminderId,
+      { email: "sending", whatsapp: "disabled", voice: "disabled", in_app: "created" },
+      crypto.randomUUID(),
+    ],
+  );
+
+  try {
+    await processDueReminders();
+  } finally {
+    if (previousOwnerAlerts === undefined) delete process.env.OWNER_ALERTS_ENABLED;
+    else process.env.OWNER_ALERTS_ENABLED = previousOwnerAlerts;
+    if (previousEmailEnabled === undefined) delete process.env.BOOKING_EMAIL_ENABLED;
+    else process.env.BOOKING_EMAIL_ENABLED = previousEmailEnabled;
+    if (previousWhatsAppEnabled === undefined) delete process.env.WHATSAPP_ENABLED;
+    else process.env.WHATSAPP_ENABLED = previousWhatsAppEnabled;
+    if (previousVoiceEnabled === undefined) delete process.env.VOICE_CALL_ENABLED;
+    else process.env.VOICE_CALL_ENABLED = previousVoiceEnabled;
+  }
+
+  const { rows: [result] } = await pool.query(
+    "SELECT * FROM reminders WHERE reminder_id=$1",
+    [reminderId],
+  );
+  assert.equal(result.status, "failed");
+  assert.equal(result.channel_results.email, "unknown");
+  assert.equal(result.retry_count, 0);
+  assert.equal(result.delivery_claim_token, null);
+  assert.equal(emailAttempts - before, 0);
+});
+
+test("14. Rescheduling an in-flight reminder preserves its unknown provider outcome", async () => {
+  const { processDueReminders } = require("../src/modules/reminders/reminder.service");
+  const { upsertBookingReminders } = require("../src/modules/bookings/booking.repository");
+  const previousOwnerAlerts = process.env.OWNER_ALERTS_ENABLED;
+  const previousEmailEnabled = process.env.BOOKING_EMAIL_ENABLED;
+  const previousWhatsAppEnabled = process.env.WHATSAPP_ENABLED;
+  const previousVoiceEnabled = process.env.VOICE_CALL_ENABLED;
+  process.env.OWNER_ALERTS_ENABLED = "false";
+  process.env.BOOKING_EMAIL_ENABLED = "true";
+  process.env.WHATSAPP_ENABLED = "false";
+  process.env.VOICE_CALL_ENABLED = "false";
+  let release;
+  let providerStarted;
+  const started = new Promise((resolve) => { providerStarted = resolve; });
+  emailGate = new Promise((resolve) => { release = resolve; });
+  emailStarted = providerStarted;
+  const before = emailAttempts;
+  let reminderId;
+  let firstWorker;
+
+  try {
+    const { rows: [booking] } = await pool.query(
+      "SELECT booking_id FROM service_bookings WHERE status IN ('pending','confirmed') ORDER BY booking_id DESC LIMIT 1",
+    );
+    assert.ok(booking);
+    reminderId = await makeDueReminder(booking.booking_id);
+    firstWorker = processDueReminders();
+    await started;
+    await upsertBookingReminders(
+      pool,
+      booking.booking_id,
+      new Date(Date.now() + 48 * 60 * 60 * 1000),
+    );
+    const { rows: [rescheduled] } = await pool.query(
+      "SELECT channel_results FROM reminders WHERE reminder_id=$1",
+      [reminderId],
+    );
+    assert.equal(rescheduled.channel_results.email, "unknown");
+  } finally {
+    release?.();
+    if (firstWorker) await firstWorker;
+    emailGate = null;
+    emailStarted = null;
+    if (previousOwnerAlerts === undefined) delete process.env.OWNER_ALERTS_ENABLED;
+    else process.env.OWNER_ALERTS_ENABLED = previousOwnerAlerts;
+    if (previousEmailEnabled === undefined) delete process.env.BOOKING_EMAIL_ENABLED;
+    else process.env.BOOKING_EMAIL_ENABLED = previousEmailEnabled;
+    if (previousWhatsAppEnabled === undefined) delete process.env.WHATSAPP_ENABLED;
+    else process.env.WHATSAPP_ENABLED = previousWhatsAppEnabled;
+    if (previousVoiceEnabled === undefined) delete process.env.VOICE_CALL_ENABLED;
+    else process.env.VOICE_CALL_ENABLED = previousVoiceEnabled;
+  }
+
+  await pool.query(
+    `UPDATE reminders
+     SET scheduled_at=CURRENT_TIMESTAMP,
+         delivery_lease_until=CURRENT_TIMESTAMP - INTERVAL '1 second'
+     WHERE reminder_id=$1`,
+    [reminderId],
+  );
+  await processDueReminders();
+  const { rows: [result] } = await pool.query(
+    "SELECT * FROM reminders WHERE reminder_id=$1",
+    [reminderId],
+  );
+  assert.equal(result.status, "failed");
+  assert.equal(result.channel_results.email, "unknown");
+  assert.equal(result.retry_count, 0);
+  assert.equal(emailAttempts - before, 1);
 });

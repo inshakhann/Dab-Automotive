@@ -1,4 +1,4 @@
-﻿require('dotenv').config();
+﻿if(!['test','production'].includes(process.env.NODE_ENV))require('dotenv').config();
 const express = require('express');
 
 

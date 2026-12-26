@@ -1,5 +1,6 @@
 const { matchedData } = require("express-validator");
 const authService = require("./auth.service");
+const { logAuthDatabaseError } = require("./auth.diagnostics");
 
 async function register(req, res, next) {
   try {
@@ -26,6 +27,7 @@ async function register(req, res, next) {
       });
     }
 
+    logAuthDatabaseError("auth.register", error);
     next(error);
   }
 }
@@ -54,6 +56,7 @@ async function login(req, res, next) {
       user: result.user,
     });
   } catch (error) {
+    logAuthDatabaseError("auth.login", error);
     next(error);
   }
 }

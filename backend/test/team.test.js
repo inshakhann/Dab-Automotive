@@ -9,9 +9,10 @@ const root=path.join(__dirname,'..');
 test('Combined team workflows',async t=>{
  const raw=process.env.TEST_DATABASE_URL;assert.ok(raw,'TEST_DATABASE_URL is required.');
  const url=new URL(raw);assert.match(url.pathname,/_test$/,'Use a disposable *_test database.');
+ assert.ok(['127.0.0.1','::1','[::1]'].includes(url.hostname)&&url.port&&url.port!=='5432','Use a disposable PostgreSQL container bound to a non-default loopback port.');
  const setup=new Pool({connectionString:raw});const schema='team_'+crypto.randomBytes(6).toString('hex');
  await setup.query(`CREATE SCHEMA ${schema}`);
- Object.assign(process.env,{NODE_ENV:'test',PGHOST:url.hostname,PGPORT:url.port,PGUSER:decodeURIComponent(url.username),PGPASSWORD:decodeURIComponent(url.password),PGDATABASE:url.pathname.slice(1),PGOPTIONS:`-c search_path=${schema}`,JWT_SECRET:crypto.randomBytes(32).toString('hex'),OTP_SECRET:crypto.randomBytes(32).toString('hex'),SETTINGS_ENCRYPTION_KEY:crypto.randomBytes(32).toString('hex'),MAIL_MODE:'test',REMINDERS_ENABLED:'false',WORKSHOP_LATITUDE:'33.6844',WORKSHOP_LONGITUDE:'73.0479',PICKUP_FEE_PER_KM:'50'});
+ Object.assign(process.env,{NODE_ENV:'test',DATABASE_URL:raw,PGHOST:url.hostname,PGPORT:url.port,PGUSER:decodeURIComponent(url.username),PGPASSWORD:decodeURIComponent(url.password),PGDATABASE:url.pathname.slice(1),PGOPTIONS:`-c search_path=${schema}`,JWT_SECRET:crypto.randomBytes(32).toString('hex'),OTP_SECRET:crypto.randomBytes(32).toString('hex'),SETTINGS_ENCRYPTION_KEY:crypto.randomBytes(32).toString('hex'),MAIL_MODE:'test',REMINDERS_ENABLED:'false',WORKSHOP_LATITUDE:'33.6844',WORKSHOP_LONGITUDE:'73.0479',PICKUP_FEE_PER_KM:'50'});
  let db,server,io;const clients=[];
  try{
   const migration=spawnSync(process.execPath,['database/migrate.js'],{cwd:root,env:process.env,encoding:'utf8'});assert.equal(migration.status,0,migration.stdout+migration.stderr);
@@ -24,7 +25,7 @@ test('Combined team workflows',async t=>{
   const makeUser=async role=>{const u=(await db.query("INSERT INTO users(full_name,email,phone,password_hash,role_id) SELECT $1,$2,'03000000000','test-only-unused-password',id FROM roles WHERE name=$3 RETURNING id,token_version",[role,`${role}-${crypto.randomBytes(3).toString('hex')}@example.com`,role])).rows[0];return {...u,role,token:jwt.createAccessToken(u)};};
   const owner=await makeUser('owner'),admin=await makeUser('administrator'),manager=await makeUser('store_manager'),mechanic=await makeUser('mechanic'),otherMechanic=await makeUser('mechanic'),customer=await makeUser('customer'),stranger=await makeUser('customer');
   const api=async(method,p,user,body,expected=200)=>{const r=await fetch(base+p,{method,headers:{...(user?{Authorization:`Bearer ${user.token}`} : {}),...(body===undefined?{}:{'Content-Type':'application/json'})},body:body===undefined?undefined:JSON.stringify(body)});const j=await r.json();assert.equal(r.status,expected,`${method} ${p}: ${JSON.stringify(j)}`);return j;};
-  let vehicle,vehicle2,service,pkg,bay,booking,job,worker,part,product,category,order,invoice;
+  let vehicle,vehicle2,service,pkg,bay,booking,job,worker,worker2,part,product,category,order,invoice;
   await t.test('catalogue writes require staff; customer profile, vehicle and pickup integrate',async()=>{
    const data={name:'Oil service',price:'100.00',duration:60};
    await api('POST','/api/services',null,data,401);await api('POST','/api/services',customer,data,403);
@@ -69,10 +70,22 @@ test('Combined team workflows',async t=>{
   const future=new Date(Date.now()+7*86400000).toISOString().slice(0,10)+'T18:00:00+05:00';
   await t.test('concurrent bookings cannot occupy the same bay; reminders and ownership work',async()=>{
    const cid=(await db.query('SELECT customer_id FROM customers WHERE user_id=$1',[customer.id])).rows[0].customer_id;
+   const strangerId=(await db.query('SELECT customer_id FROM customers WHERE user_id=$1',[stranger.id])).rows[0].customer_id;
    const svc=require('../src/modules/bookings/booking.service');
    await assert.rejects(svc.createBooking(cid,vehicle.vehicle_id,pkg.package_id,future.replace('18:00','18:01')),/within/);
-   const results=await Promise.allSettled([svc.createBooking(cid,vehicle.vehicle_id,pkg.package_id,future),svc.createBooking(cid,vehicle.vehicle_id,pkg.package_id,future)]);
-   assert.equal(results.filter(r=>r.status==='fulfilled').length,1);booking=results.find(r=>r.status==='fulfilled').value;
+   const results=await Promise.allSettled([
+    svc.createBooking(cid,vehicle.vehicle_id,pkg.package_id,future),
+    svc.createBooking(strangerId,vehicle2.vehicle_id,pkg.package_id,future),
+   ]);
+   assert.equal(results.filter(r=>r.status==='fulfilled').length,1);
+   const winner=results.find(r=>r.status==='fulfilled').value;
+   if(winner.customer_id===cid)booking=winner;
+   else{
+    await svc.cancelBooking(winner.booking_id,strangerId);
+    booking=await svc.createBooking(cid,vehicle.vehicle_id,pkg.package_id,future);
+   }
+   await api('DELETE',`/api/bookings/${booking.booking_id}`,customer);
+   booking=(await api('POST','/api/bookings',customer,{vehicleId:vehicle.vehicle_id,packageId:pkg.package_id,startTime:future},201)).data;
    assert.equal((await db.query('SELECT count(*)::int n FROM reminders WHERE booking_id=$1',[booking.booking_id])).rows[0].n,2);
    await api('GET',`/api/bookings/${booking.booking_id}`,stranger,undefined,404);
    const pickup=(await api('POST','/api/pickups',customer,{bookingId:booking.booking_id,address:'Test address Islamabad',latitude:33.6844,longitude:73.0479},201)).data;
@@ -85,6 +98,7 @@ test('Combined team workflows',async t=>{
   await t.test('workers, attendance, job ownership and booking freeze',async()=>{
    await api('POST','/api/workers',owner,{user_id:customer.id,designation:'Mechanic'},400);
    worker=(await api('POST','/api/workers',owner,{user_id:mechanic.id,designation:'Mechanic'},201)).data;
+   worker2=(await api('POST','/api/workers',owner,{user_id:otherMechanic.id,designation:'Mechanic'},201)).data;
    await api('POST','/api/attendance/check-in',mechanic,{},200);
    await api('POST','/api/attendance/check-in',mechanic,{},400);
    await api('POST','/api/attendance/check-out',mechanic,{});
@@ -96,6 +110,42 @@ test('Combined team workflows',async t=>{
    assert.equal((await api('GET',attendance+'?worker_id='+worker.id,owner)).data.length,1);
    job=(await api('POST','/api/jobs/create',owner,{booking_id:booking.booking_id,vehicle_id:vehicle.vehicle_id,complaint_details:'Oil service'},201)).data;
    await api('PUT',`/api/jobs/${job.id}/assign`,owner,{workerId:worker.id,bayId:bay.bay_id});
+   const bookingService=require('../src/modules/bookings/booking.service');
+   const customerId=(await db.query('SELECT customer_id FROM customers WHERE user_id=$1',[customer.id])).rows[0].customer_id;
+   const adjacentStart=new Date(new Date(future).getTime()-60*60*1000).toISOString();
+   const adjacentBooking=await bookingService.createBooking(customerId,vehicle.vehicle_id,pkg.package_id,adjacentStart);
+   const adjacentJob=(await api('POST','/api/jobs/create',owner,{booking_id:adjacentBooking.booking_id,vehicle_id:vehicle.vehicle_id,complaint_details:'Adjacent scheduled service'},201)).data;
+   await api('PUT',`/api/jobs/${adjacentJob.id}/assign`,owner,{workerId:worker.id,bayId:bay.bay_id});
+   assert.equal((await db.query('SELECT bay_id FROM job_cards WHERE id=$1',[adjacentJob.id])).rows[0].bay_id,bay.bay_id);
+   await api('PUT',`/api/jobs/${adjacentJob.id}`,owner,{bay_id:bay.bay_id+1},400);
+   const unchangedBay=(await db.query('SELECT j.bay_id,b.bay_id AS reservation_bay_id FROM job_cards j JOIN service_bookings b USING(booking_id) WHERE j.id=$1',[adjacentJob.id])).rows[0];
+   assert.equal(unchangedBay.bay_id,bay.bay_id);
+   assert.equal(unchangedBay.reservation_bay_id,bay.bay_id);
+   const bayB=(await api('POST','/api/bays',owner,{name:'Bay B'},201)).data;
+   const overlapStart=future.replace('18:00:00','14:00:00');
+   const overlapBookingA=await bookingService.createBooking(customerId,vehicle.vehicle_id,pkg.package_id,overlapStart);
+   const strangerId=(await db.query('SELECT customer_id FROM customers WHERE user_id=$1',[stranger.id])).rows[0].customer_id;
+   const overlapCustomer=await makeUser('customer');
+   await api('POST','/api/customers/me',overlapCustomer,{address:'Test overlap street',city:'Islamabad'},201);
+   const overlapVehicle=(await api('POST','/api/vehicles',overlapCustomer,{make:'Honda',model:'Civic',year:2021,plate_no:'TEST-OVERLAP'},201)).data;
+   const overlapCustomerId=(await db.query('SELECT customer_id FROM customers WHERE user_id=$1',[overlapCustomer.id])).rows[0].customer_id;
+   const overlapBookingB=await bookingService.createBooking(overlapCustomerId,overlapVehicle.vehicle_id,pkg.package_id,overlapStart);
+   assert.deepEqual([overlapBookingA.bay_id,overlapBookingB.bay_id],[bay.bay_id,bayB.bay_id]);
+   const overlapJobA=(await api('POST','/api/jobs/create',owner,{booking_id:overlapBookingA.booking_id,vehicle_id:vehicle.vehicle_id,complaint_details:'Overlapping bay test A'},201)).data;
+   const overlapJobB=(await api('POST','/api/jobs/create',owner,{booking_id:overlapBookingB.booking_id,vehicle_id:overlapVehicle.vehicle_id,complaint_details:'Overlapping bay test B'},201)).data;
+   await assert.rejects(
+    db.query('UPDATE service_bookings SET bay_id=$1 WHERE booking_id=$2',[bay.bay_id,overlapBookingB.booking_id]),
+    error=>error.code==='23P01',
+   );
+   const assignOverlap=async(id,workerId)=>{
+    const response=await fetch(base+`/api/jobs/${id}/assign`,{method:'PUT',headers:{Authorization:`Bearer ${owner.token}`,'Content-Type':'application/json'},body:JSON.stringify({workerId,bayId:bay.bay_id})});
+    return {status:response.status,body:await response.json()};
+   };
+   const concurrentAssignments=await Promise.all([
+    assignOverlap(overlapJobA.id,worker.id),
+    assignOverlap(overlapJobB.id,worker2.id),
+   ]);
+   assert.deepEqual(concurrentAssignments.map(r=>r.status).sort(),[200,409]);
    await api('GET',`/api/jobs/${job.id}`,stranger,undefined,403);await api('GET',`/api/jobs/${job.id}`,otherMechanic,undefined,403);
    await api('GET','/api/jobs/assigned/'+(worker.id+1),mechanic,undefined,403);
    await api('GET','/api/jobs/dashboard/mechanic/'+(worker.id+1),mechanic,undefined,403);
@@ -105,7 +155,7 @@ test('Combined team workflows',async t=>{
    assert.ok(options.mechanics.some(w=>w.id===worker.id&&w.available));
    assert.ok(options.bays.some(b=>b.bay_id===bay.bay_id&&b.available));
    await api('PUT','/api/jobs/'+job.id+'/assign',owner,{workerId:worker.id,bayId:bay.bay_id});
-   assert.equal((await db.query("SELECT id FROM notifications WHERE type='JOB_ASSIGNED' AND user_id=$1",[mechanic.id])).rowCount,1);
+   assert.equal((await db.query("SELECT id FROM notifications WHERE type='JOB_ASSIGNED' AND user_id=$1 AND message=$2",[mechanic.id,'You have been assigned job '+job.id])).rowCount,1);
    assert.match(JSON.stringify(await api('GET','/api/jobs/assigned',mechanic)),/TEST-1/);
    assert.equal((await api('GET','/api/dashboard/mechanic',mechanic)).data.activeJobs.length,0);
    assert.match(JSON.stringify(await api('GET','/api/dashboard/user',customer)),/Received/);
@@ -123,6 +173,33 @@ test('Combined team workflows',async t=>{
    assert.equal((await fetch(base+photo.photo_url,{headers:{Authorization:`Bearer ${stranger.token}`}})).status,403);
    assert.equal((await fetch(base+photo.photo_url,{headers:{Authorization:`Bearer ${customer.token}`}})).status,200);
    await require('node:fs/promises').unlink(path.join(root,photo.photo_url));
+   const fs=require('node:fs');
+   const storage=require('../src/integrations/storage.service');
+   const beforeUploads=new Set(fs.existsSync(storage.uploadDir)?fs.readdirSync(storage.uploadDir):[]);
+   const jobsService=require('../src/modules/workforce/jobs/jobs.service');
+   const originalSavePhoto=jobsService.savePhoto;
+   jobsService.savePhoto=async()=>{throw new Error('synthetic photo metadata failure');};
+   try{
+    const failedForm=new FormData();failedForm.append('photo',new Blob([Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aLe8AAAAASUVORK5CYII=','base64')],{type:'image/png'}),'photo.png');
+    const failed=await fetch(base+`/api/jobs/${job.id}/photos`,{method:'POST',headers:{Authorization:`Bearer ${mechanic.token}`},body:failedForm});
+    assert.equal(failed.status,500);
+   }finally{jobsService.savePhoto=originalSavePhoto;}
+   const afterUploads=new Set(fs.existsSync(storage.uploadDir)?fs.readdirSync(storage.uploadDir):[]);
+   assert.deepEqual([...afterUploads].filter(name=>!beforeUploads.has(name)),[]);
+   await api('DELETE',`/api/workers/${worker.id}`,owner);
+   await api('GET',`/api/jobs/${job.id}`,mechanic,undefined,401);
+   const inactiveVersion=(await db.query('SELECT token_version FROM users WHERE id=$1',[mechanic.id])).rows[0].token_version;
+   const inactiveToken=jwt.createAccessToken({id:mechanic.id,token_version:inactiveVersion});
+   await api('GET',`/api/jobs/${job.id}`,{...mechanic,token:inactiveToken},undefined,403);
+   const {io:connect}=require('socket.io-client');
+   const inactiveSocket=connect(base,{auth:{token:inactiveToken},transports:['websocket']});clients.push(inactiveSocket);
+   const inactiveSocketError=await new Promise(resolve=>inactiveSocket.once('connect_error',resolve));
+   assert.ok(inactiveSocketError);
+   await api('PUT',`/api/workers/${worker.id}`,owner,{status:'Active'});
+   await api('GET',`/api/jobs/${job.id}`,{...mechanic,token:inactiveToken},undefined,401);
+   const activeVersion=(await db.query('SELECT token_version FROM users WHERE id=$1',[mechanic.id])).rows[0].token_version;
+   mechanic.token=jwt.createAccessToken({id:mechanic.id,token_version:activeVersion});
+   await api('GET',`/api/jobs/${job.id}`,mechanic,undefined,200);
   });
   await t.test('inventory, allocation, low stock and atomic parts requisition',async()=>{
    part=(await api('POST','/api/inventory/parts',manager,{sku:'FILTER-1',name:'Oil filter',unit_cost:'20.00',unit_price:'30.00',workshop_qty:2,web_qty:1,low_stock_threshold:5},201)).data;

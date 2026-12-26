@@ -5,7 +5,16 @@ export const fetchPackages = createAsyncThunk(
   "services/fetchPackages",
   async () => {
     const response = await apiRequest("packages?limit=100");
-    return Array.isArray(response.data) ? response.data as ApiRow[] : [];
+    const data = response.data as ApiRow | ApiRow[] | undefined;
+    if (Array.isArray(data)) return data;
+    const records = data?.records;
+    return Array.isArray(records) ? records as ApiRow[] : [];
+  },
+  {
+    condition: (_, { getState }) => {
+      const state = getState() as { services: { loading: boolean } };
+      return !state.services.loading;
+    },
   },
 );
 

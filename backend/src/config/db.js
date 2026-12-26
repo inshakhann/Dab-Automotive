@@ -1,10 +1,18 @@
 const { Pool } = require("pg");
 const fs = require("node:fs");
 
-const databaseUrl = process.env.DATABASE_URL.trim();
+const databaseUrl = process.env.DATABASE_URL?.trim() || null;
 
 if (process.env.NODE_ENV === "production" && !databaseUrl) {
-    throw new Error("DATABASE_URL is required in production.");
+    const requiredLocalVars = ["PGHOST", "PGPORT", "PGDATABASE", "PGUSER"];
+    const missing = requiredLocalVars.filter((name) => !process.env[name]?.trim());
+    if (missing.length) {
+        throw new Error(
+            "Database configuration is incomplete. Set DATABASE_URL or configure " +
+            missing.join(", ") +
+            " in production.",
+        );
+    }
 }
 
 let urlSslMode = null;
@@ -33,6 +41,9 @@ const sslModes = new Set([
 if (sslMode && !sslModes.has(sslMode)) {
     throw new Error("Unsupported PGSSLMODE. Use disable, require, verify-ca or verify-full.");
 }
+if (process.env.NODE_ENV === "production" && sslMode === "disable") {
+    throw new Error("PGSSLMODE=disable is not allowed in production.");
+}
 
 let ssl = false;
 
@@ -42,11 +53,19 @@ if (sslEnabled) {
         !["", "allow", "prefer"].includes(sslMode);
 
     if (wantsSsl) {
-        const rootCert = process.env.PGSSLROOTCER.trim();
+        const rootCert = process.env.PGSSLROOTCERT?.trim();
+        let ca;
+        if (rootCert) {
+            try {
+                ca = fs.readFileSync(rootCert, "utf8");
+            } catch {
+                throw new Error("PGSSLROOTCERT could not be read. Configure a valid certificate file.");
+            }
+        }
 
         ssl = {
             rejectUnauthorized: true,
-            ...(rootCert ? { ca: fs.readFileSync(rootCert, "utf8") } : {}),
+            ...(ca ? { ca } : {}),
         };
     }
 }
@@ -58,16 +77,14 @@ const pool = databaseUrl ?
         max: Number(process.env.PGPOOL_MAX) || 10,
         idleTimeoutMillis: Number(process.env.PGPOOL_IDLE_MS) || 30000,
         connectionTimeoutMillis: Number(process.env.PGCONNECT_TIMEOUT_MS) || 5000,
-        options: `
-$ { process.env.PGOPTIONS || "" } - c timezone = Asia / Karachi `,
+        options: `${process.env.PGOPTIONS || ""} -c timezone=Asia/Karachi`,
     }) :
     new Pool({
         connectionTimeoutMillis: Number(process.env.PGCONNECT_TIMEOUT_MS) || 5000,
         max: Number(process.env.PGPOOL_MAX) || 10,
         idleTimeoutMillis: Number(process.env.PGPOOL_IDLE_MS) || 30000,
         ssl,
-        options: `
-$ { process.env.PGOPTIONS || "" } - c timezone = Asia / Karachi `,
+        options: `${process.env.PGOPTIONS || ""} -c timezone=Asia/Karachi`,
     });
 
 pool.on("error", (error) => {

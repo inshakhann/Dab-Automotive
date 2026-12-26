@@ -22,7 +22,7 @@ const assignJobCard = async(jobId,workerId,bayId=null)=>transaction(async client
  const job=(await client.query('SELECT * FROM job_cards WHERE id=$1 FOR UPDATE',[jobId])).rows[0];
  if(!job)throw httpError(404,'Job not found.');
  if(!['Pending','Assigned'].includes(job.status))throw httpError(409,'Only pending or assigned jobs can be reassigned.');
- const worker=await client.query(`SELECT w.id,w.user_id FROM workers w JOIN users u ON u.id=w.user_id JOIN roles r ON r.id=u.role_id WHERE w.id=$1 AND w.status='Active' AND u.status='active' AND r.name='mechanic'`,[workerId]);
+ const worker=await client.query(`SELECT w.id,w.user_id FROM workers w JOIN users u ON u.id=w.user_id JOIN roles r ON r.id=u.role_id WHERE w.id=$1 AND w.status='Active' AND u.status='active' AND r.name='mechanic' FOR SHARE OF w,u`,[workerId]);
  if(!worker.rowCount)throw httpError(400,'Select an active mechanic.');
  if(bayId){const bay=await client.query('SELECT bay_id FROM workshop_bays WHERE bay_id=$1 AND is_active',[bayId]);if(!bay.rowCount)throw httpError(400,'Select an active bay.');}
  const slot=(await client.query('SELECT * FROM service_bookings WHERE booking_id=$1 FOR UPDATE',[job.booking_id])).rows[0];

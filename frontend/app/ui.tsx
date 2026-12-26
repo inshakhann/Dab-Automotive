@@ -332,6 +332,7 @@ export function Form({
   return (
     <form
       className={fields.length ? "entry" : "action"}
+      method="post"
       ref={form}
       onChange={() => {
         onEdit?.();

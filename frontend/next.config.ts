@@ -1,5 +1,6 @@
 import type { NextConfig } from "next";
 const config: NextConfig = {
+  output: "standalone",
   serverExternalPackages: ["socket.io-client"],
   devIndicators: false,
   poweredByHeader: false,

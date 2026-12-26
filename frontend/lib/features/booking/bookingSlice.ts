@@ -10,18 +10,26 @@ export const fetchBookings = createAsyncThunk(
     const records = (data as Record<string, unknown> | undefined)?.records;
     return Array.isArray(records) ? records as Record<string, unknown>[] : [];
   },
+  {
+    condition: (_, { getState }) => {
+      const state = getState() as { bookings: { loading: boolean } };
+      return !state.bookings.loading;
+    },
+  },
 );
 
 export const createBooking = createAsyncThunk(
   "bookings/create",
-  async (payload: Record<string, unknown>) =>
-    apiRequest("bookings", "POST", payload),
+  async (payload: Record<string, unknown>) => {
+    const response = await apiRequest("bookings", "POST", payload);
+    return response.data as Record<string, unknown>;
+  },
 );
 
 export const rescheduleBooking = createAsyncThunk(
   "bookings/reschedule",
   async ({ id, payload }: { id: number; payload: Record<string, unknown> }) =>
-    apiRequest(`bookings/${id}`, "PUT", payload),
+    (await apiRequest(`bookings/${id}`, "PUT", payload)).data as Record<string, unknown>,
 );
 
 const bookingSlice = createSlice({
@@ -46,8 +54,13 @@ const bookingSlice = createSlice({
         state.loading = true;
         state.error = undefined;
       })
-      .addCase(createBooking.fulfilled, (state) => {
+      .addCase(createBooking.fulfilled, (state, action) => {
         state.loading = false;
+        const booking = action.payload;
+        const id = booking?.booking_id;
+        if (id !== undefined) {
+          state.items = [booking, ...state.items.filter((item) => item.booking_id !== id)];
+        }
       })
       .addCase(createBooking.rejected, (state, action) => {
         state.loading = false;
@@ -57,8 +70,13 @@ const bookingSlice = createSlice({
         state.loading = true;
         state.error = undefined;
       })
-      .addCase(rescheduleBooking.fulfilled, (state) => {
+      .addCase(rescheduleBooking.fulfilled, (state, action) => {
         state.loading = false;
+        const booking = action.payload;
+        const id = booking?.booking_id;
+        if (id !== undefined) {
+          state.items = state.items.map((item) => item.booking_id === id ? booking : item);
+        }
       })
       .addCase(rescheduleBooking.rejected, (state, action) => {
         state.loading = false;

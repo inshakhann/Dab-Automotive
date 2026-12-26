@@ -1,4 +1,5 @@
 const pool = require("../../config/db");
+const crypto = require("node:crypto");
 const {
   sendBookingReminder,
   sendOwnerOperationalAlert,
@@ -10,7 +11,10 @@ const {
 const { sendBookingVoiceCallReminder } = require("../../integrations/voice.service");
 
 const MAX_RETRIES = 3;
-let running = false;
+const DELIVERY_LEASE_SECONDS = 120;
+const PROVIDER_TIMEOUT_MS = 15000;
+const RETRY_DELAY_SECONDS = [60, 300];
+const DELIVERY_CHANNELS = ["email", "whatsapp", "voice", "in_app"];
 
 async function insertInAppNotificationSafe(client, { userId, title, message, type }) {
   const check = await client.query(
@@ -189,31 +193,226 @@ async function scanAndAlertOwnerIssues() {
   }
 }
 
-// A retry must never repeat an accepted send or add a previously disabled channel.
-async function deliverBooking(client, reminder, payload) {
-  const results = { ...reminder.channel_results };
-  async function attempt(channel, enabled, send) {
-    if (results[channel] && results[channel] !== "failed") return;
-    if (!enabled) {
-      results[channel] ??= "disabled";
-      return;
-    }
-    try {
-      results[channel] = await send() ? "accepted" : "failed";
-    } catch {
-      results[channel] = "failed";
-    }
-  }
-  await attempt("email", process.env.BOOKING_EMAIL_ENABLED !== "false", async () => {
-    await sendBookingReminder(payload);
-    return true;
-  });
-  await attempt("whatsapp", process.env.WHATSAPP_ENABLED === "true",
-    async () => (await sendBookingWhatsAppReminder(payload)).sent);
-  await attempt("voice", process.env.VOICE_CALL_ENABLED === "true",
-    async () => (await sendBookingVoiceCallReminder(payload)).called);
+function isAmbiguousProviderFailure(error) {
+  const code = error?.code || error?.cause?.code;
+  return error?.name === "TimeoutError" || [
+    "REMINDER_PROVIDER_TIMEOUT",
+    "ETIMEDOUT",
+    "ECONNRESET",
+    "ECONNABORTED",
+    "EPIPE",
+    "ESOCKET",
+    "ABORT_ERR",
+    "UND_ERR_CONNECT_TIMEOUT",
+    "UND_ERR_HEADERS_TIMEOUT",
+    "UND_ERR_BODY_TIMEOUT",
+  ].includes(code);
+}
 
-  if (!results.in_app) {
+async function callProvider(send) {
+  let timer;
+  try {
+    return await Promise.race([
+      Promise.resolve().then(send),
+      new Promise((_, reject) => {
+        timer = setTimeout(() => {
+          const error = new Error("Reminder provider timed out.");
+          error.code = "REMINDER_PROVIDER_TIMEOUT";
+          reject(error);
+        }, PROVIDER_TIMEOUT_MS);
+      }),
+    ]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+async function claimDueReminder(claimToken) {
+  const client = await pool.connect();
+  try {
+    await client.query("BEGIN");
+    const result = await client.query(
+      `WITH candidate AS (
+         SELECT r.reminder_id
+         FROM reminders r
+         JOIN service_bookings b ON b.booking_id = r.booking_id
+         WHERE r.reminder_type IN ('24_hours', '2_hours')
+           AND b.status IN ('pending', 'confirmed')
+           AND (r.delivery_lease_until IS NULL OR r.delivery_lease_until <= CURRENT_TIMESTAMP)
+           AND (
+             (r.status = 'pending' AND r.scheduled_at <= CURRENT_TIMESTAMP)
+             OR (
+               r.status = 'failed'
+               AND (
+                 NOT (r.channel_results ?& $2::text[])
+                 OR (
+                   r.retry_count < $1
+                   AND (r.retry_after IS NULL OR r.retry_after <= CURRENT_TIMESTAMP)
+                   AND EXISTS (
+                     SELECT 1
+                     FROM jsonb_each_text(r.channel_results) AS channel(key, value)
+                     WHERE channel.value = 'failed'
+                   )
+                 )
+               )
+             )
+           )
+         ORDER BY r.reminder_id
+         LIMIT 1
+         FOR UPDATE OF r SKIP LOCKED
+       ),
+       claimed AS (
+         UPDATE reminders r
+         SET channel_results = CASE
+               WHEN r.delivery_claim_token IS NOT NULL THEN COALESCE(
+                 (
+                   SELECT jsonb_object_agg(
+                     channel.key,
+                     CASE
+                       WHEN channel.value = '"sending"'::jsonb THEN '"unknown"'::jsonb
+                       ELSE channel.value
+                     END
+                   )
+                   FROM jsonb_each(r.channel_results) AS channel(key, value)
+                 ),
+                 '{}'::jsonb
+               )
+               ELSE r.channel_results
+             END,
+             delivery_claim_token = $3,
+             delivery_lease_until = CURRENT_TIMESTAMP + ($4::int * INTERVAL '1 second')
+         FROM candidate
+         WHERE r.reminder_id = candidate.reminder_id
+         RETURNING r.reminder_id, r.channel_results
+       )
+       SELECT r.reminder_id, r.booking_id, r.reminder_type,
+              claimed.channel_results,
+              r.retry_count, r.retry_after, r.delivery_generation,
+              b.booking_reference, b.start_time,
+              u.id AS user_id, u.full_name, u.email, u.phone,
+              p.name AS package_name, v.make, v.model
+       FROM claimed
+       JOIN reminders r ON r.reminder_id = claimed.reminder_id
+       JOIN service_bookings b ON b.booking_id = r.booking_id
+       JOIN customers c ON c.customer_id = b.customer_id
+       JOIN users u ON u.id = c.user_id
+       JOIN service_packages p ON p.package_id = b.package_id
+       JOIN vehicles v ON v.vehicle_id = b.vehicle_id`,
+      [MAX_RETRIES, DELIVERY_CHANNELS, claimToken, DELIVERY_LEASE_SECONDS],
+    );
+    await client.query("COMMIT");
+    return result.rows[0] || null;
+  } catch (error) {
+    await client.query("ROLLBACK");
+    throw error;
+  } finally {
+    client.release();
+  }
+}
+
+async function persistChannelResults(reminder, claimToken, results) {
+  const client = await pool.connect();
+  try {
+    await client.query("BEGIN");
+    const update = await client.query(
+      `UPDATE reminders r
+       SET channel_results = $4,
+           delivery_lease_until = CURRENT_TIMESTAMP + ($5::int * INTERVAL '1 second')
+       WHERE r.reminder_id = $1
+         AND r.delivery_claim_token = $2
+         AND r.delivery_generation = $3
+         AND r.delivery_lease_until > CURRENT_TIMESTAMP
+         AND r.status IN ('pending', 'failed')
+         AND EXISTS (
+           SELECT 1 FROM service_bookings b
+           WHERE b.booking_id = r.booking_id
+             AND b.status IN ('pending', 'confirmed')
+         )
+       RETURNING r.reminder_id`,
+      [
+        reminder.reminder_id,
+        claimToken,
+        reminder.delivery_generation,
+        results,
+        DELIVERY_LEASE_SECONDS,
+      ],
+    );
+    await client.query("COMMIT");
+    return update.rowCount === 1;
+  } catch (error) {
+    await client.query("ROLLBACK");
+    throw error;
+  } finally {
+    client.release();
+  }
+}
+
+async function attemptProviderChannel(
+  reminder,
+  claimToken,
+  results,
+  channel,
+  enabled,
+  send,
+  retryEligible,
+) {
+  if (results[channel] && results[channel] !== "failed") return true;
+  if (results[channel] === "failed" && !retryEligible) return true;
+
+  if (!enabled) {
+    results[channel] ??= "disabled";
+    return persistChannelResults(reminder, claimToken, results);
+  }
+
+  results[channel] = "sending";
+  if (!(await persistChannelResults(reminder, claimToken, results))) return false;
+
+  let outcome;
+  try {
+    outcome = (await callProvider(send)) ? "accepted" : "failed";
+  } catch (error) {
+    outcome = isAmbiguousProviderFailure(error) ? "unknown" : "failed";
+    const code = typeof error?.code === "string" && /^[A-Z0-9_]{1,40}$/.test(error.code)
+      ? error.code
+      : error?.name === "TimeoutError"
+        ? "TimeoutError"
+        : "ProviderError";
+    console.error("Booking reminder provider attempt failed", {
+      channel,
+      outcome,
+      code,
+    });
+  }
+
+  results[channel] = outcome;
+  return persistChannelResults(reminder, claimToken, results);
+}
+
+async function recordInAppNotification(reminder, claimToken, results) {
+  const client = await pool.connect();
+  try {
+    await client.query("BEGIN");
+    const claim = await client.query(
+      `SELECT r.reminder_id
+       FROM reminders r
+       WHERE r.reminder_id = $1
+         AND r.delivery_claim_token = $2
+         AND r.delivery_generation = $3
+         AND r.delivery_lease_until > CURRENT_TIMESTAMP
+         AND r.status IN ('pending', 'failed')
+         AND EXISTS (
+           SELECT 1 FROM service_bookings b
+           WHERE b.booking_id = r.booking_id
+             AND b.status IN ('pending', 'confirmed')
+         )
+       FOR UPDATE`,
+      [reminder.reminder_id, claimToken, reminder.delivery_generation],
+    );
+    if (claim.rowCount !== 1) {
+      await client.query("ROLLBACK");
+      return false;
+    }
+
     const hours = reminder.reminder_type === "24_hours" ? 24 : 2;
     const inserted = await insertInAppNotificationSafe(client, {
       userId: reminder.user_id,
@@ -223,84 +422,172 @@ async function deliverBooking(client, reminder, payload) {
       type: "booking_reminder",
     });
     results.in_app = inserted ? "created" : "unavailable";
+    await client.query(
+      `UPDATE reminders
+       SET channel_results = $4,
+           delivery_lease_until = CURRENT_TIMESTAMP + ($5::int * INTERVAL '1 second')
+       WHERE reminder_id = $1 AND delivery_claim_token = $2
+         AND delivery_generation = $3`,
+      [
+        reminder.reminder_id,
+        claimToken,
+        reminder.delivery_generation,
+        results,
+        DELIVERY_LEASE_SECONDS,
+      ],
+    );
+    await client.query("COMMIT");
+    return true;
+  } catch (error) {
+    await client.query("ROLLBACK");
+    throw error;
+  } finally {
+    client.release();
   }
-  const failed = Object.values(results).includes("failed");
-  await client.query(
-    "UPDATE reminders SET channel_results=$2, status=$3, retry_count=retry_count+$4, " +
-    "sent_at=CASE WHEN $3::varchar='sent' THEN CURRENT_TIMESTAMP ELSE NULL END WHERE reminder_id=$1",
-    [reminder.reminder_id, results, failed ? "failed" : "sent", failed ? 1 : 0]
-  );
+}
+
+async function releaseReminderClaim(
+  reminder,
+  claimToken,
+  results,
+  failedThisCycle,
+) {
+  const hasFailed = Object.values(results).includes("failed");
+  const hasUnknown = Object.values(results).includes("unknown");
+  const failed = hasFailed || hasUnknown;
+  const retryCountAfterAttempt = reminder.retry_count + Number(failedThisCycle);
+  const retryDelay = failedThisCycle && retryCountAfterAttempt < MAX_RETRIES
+    ? RETRY_DELAY_SECONDS[retryCountAfterAttempt - 1]
+    : null;
+  const client = await pool.connect();
+  try {
+    await client.query("BEGIN");
+    const update = await client.query(
+      `UPDATE reminders
+       SET channel_results = $4,
+           status = $5,
+           retry_count = retry_count + $6::int,
+           retry_after = CASE
+             WHEN $6::int = 1 AND $7::int IS NOT NULL
+               THEN CURRENT_TIMESTAMP + ($7::int * INTERVAL '1 second')
+             WHEN $5::varchar = 'sent' THEN NULL
+             ELSE retry_after
+           END,
+           sent_at = CASE WHEN $5::varchar = 'sent' THEN CURRENT_TIMESTAMP ELSE NULL END,
+           delivery_claim_token = NULL,
+           delivery_lease_until = NULL
+       WHERE reminder_id = $1
+         AND delivery_claim_token = $2
+         AND delivery_generation = $3
+         AND delivery_lease_until > CURRENT_TIMESTAMP
+         AND status IN ('pending', 'failed')
+       RETURNING reminder_id`,
+      [
+        reminder.reminder_id,
+        claimToken,
+        reminder.delivery_generation,
+        results,
+        failed ? "failed" : "sent",
+        Number(failedThisCycle),
+        retryDelay,
+      ],
+    );
+    await client.query("COMMIT");
+    return update.rowCount === 1;
+  } catch (error) {
+    await client.query("ROLLBACK");
+    throw error;
+  } finally {
+    client.release();
+  }
 }
 
 const processDueReminders = async () => {
-  if (running) return;
-  running = true;
-
   try {
-    // Visit each reminder at most once per scheduler cycle.
-    let lastId = 0;
     while (true) {
-      const client = await pool.connect();
+      const claimToken = crypto.randomUUID();
+      const reminder = await claimDueReminder(claimToken);
+      if (!reminder) break;
 
-      try {
-        await client.query("BEGIN");
+      const results = { ...reminder.channel_results };
+      const retryEligible = reminder.retry_count < MAX_RETRIES &&
+        (!reminder.retry_after || new Date(reminder.retry_after) <= new Date());
+      let failedThisCycle = false;
+      const payload = {
+        ...reminder,
+        fullName: reminder.full_name,
+        reminderType: reminder.reminder_type,
+        bookingReference: reminder.booking_reference,
+        startTime: reminder.start_time,
+        packageName: reminder.package_name,
+      };
 
-        const result = await client.query(
-          `SELECT r.reminder_id, r.reminder_type, r.channel_results,
-                  b.booking_reference, b.start_time,
-                  u.id AS user_id, u.full_name, u.email, u.phone,
-                  p.name AS package_name, v.make, v.model
-           FROM reminders r
-           JOIN service_bookings b ON b.booking_id = r.booking_id
-           JOIN customers c ON c.customer_id = b.customer_id
-           JOIN users u ON u.id = c.user_id
-           JOIN service_packages p ON p.package_id = b.package_id
-           JOIN vehicles v ON v.vehicle_id = b.vehicle_id
-           WHERE r.reminder_type IN ('24_hours', '2_hours')
-             AND (
-               (r.status = 'pending' AND r.scheduled_at <= CURRENT_TIMESTAMP)
-               OR (r.status = 'failed' AND r.retry_count < $1)
-             )
-             AND b.status IN ('pending', 'confirmed')
-             AND r.reminder_id > $2
-           ORDER BY r.reminder_id
-           LIMIT 1
-           FOR UPDATE OF r, b SKIP LOCKED`,
-          [MAX_RETRIES, lastId]
+      const providers = [
+        {
+          channel: "email",
+          enabled: process.env.BOOKING_EMAIL_ENABLED !== "false",
+          send: async () => {
+            await sendBookingReminder(payload);
+            return true;
+          },
+        },
+        {
+          channel: "whatsapp",
+          enabled: process.env.WHATSAPP_ENABLED === "true",
+          send: async () => (await sendBookingWhatsAppReminder(payload)).sent,
+        },
+        {
+          channel: "voice",
+          enabled: process.env.VOICE_CALL_ENABLED === "true",
+          send: async () => (await sendBookingVoiceCallReminder(payload)).called,
+        },
+      ];
+
+      let claimOwned = true;
+      for (const provider of providers) {
+        const previousResult = results[provider.channel];
+        const attempted = provider.enabled &&
+          (!previousResult || previousResult === "failed") &&
+          (previousResult !== "failed" || retryEligible);
+        const persisted = await attemptProviderChannel(
+          reminder,
+          claimToken,
+          results,
+          provider.channel,
+          provider.enabled,
+          provider.send,
+          retryEligible,
         );
-
-        if (result.rows.length === 0) {
-          await client.query("COMMIT");
+        if (attempted && results[provider.channel] === "failed") {
+          failedThisCycle = true;
+        }
+        if (!persisted) {
+          claimOwned = false;
           break;
         }
+      }
 
-        const reminder = result.rows[0];
-        const payload = {
-          ...reminder,
-          fullName: reminder.full_name,
-          reminderType: reminder.reminder_type,
-          bookingReference: reminder.booking_reference,
-          startTime: reminder.start_time,
-          packageName: reminder.package_name,
-        };
-
-        await deliverBooking(client, reminder, payload);
-        lastId = reminder.reminder_id;
-
-        await client.query("COMMIT");
-      } catch (error) {
-        await client.query("ROLLBACK");
-        throw error;
-      } finally {
-        client.release();
+      if (!claimOwned) continue;
+      if (!results.in_app) {
+        claimOwned = await recordInAppNotification(
+          reminder,
+          claimToken,
+          results,
+        );
+      }
+      if (claimOwned) {
+        await releaseReminderClaim(
+          reminder,
+          claimToken,
+          results,
+          failedThisCycle,
+        );
       }
     }
 
     await scanAndAlertOwnerIssues();
   } catch (error) {
     console.error("Reminder scheduler error:", error.message);
-  } finally {
-    running = false;
   }
 };
 

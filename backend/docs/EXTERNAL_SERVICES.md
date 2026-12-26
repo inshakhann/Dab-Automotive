@@ -2,6 +2,10 @@
 
 Core setup needs only Node.js and PostgreSQL. Leave external channels disabled for the first test run. See [live verification](LIVE_VERIFICATION.md) for the controlled Gmail and WhatsApp self-chat checks and local model results.
 
+## Reverse proxy trust
+
+The backend does not trust forwarded headers by default. Only after verifying the ingress address ranges, forwarded-header sanitization, and that clients cannot reach the backend around that ingress, set `TRUSTED_PROXY_CIDRS` to a comma-separated allowlist of immediate proxy IPs/CIDRs. Hop-count trust is no longer supported. If unset, Express uses the socket peer address; behind a shared proxy this can cause rate limits to aggregate users. No Back4app topology was verified here.
+
 ## Email / OTP
 
 `MAIL_MODE=test` uses Ethereal test mailboxes and prints a preview link. It requires internet and does not deliver to the recipient's real inbox. A generic forgot-password 202 response protects account privacy and does not prove that mail was sent.
@@ -58,7 +62,7 @@ Set `REMINDERS_ENABLED=true` in `.env`, restart, and enable `agents.reminder.ena
 
 ### Booking reminder delivery results
 
-Apply migrations through 020 before running this version. For a WhatsApp-only booking test set `BOOKING_EMAIL_ENABLED=false` and `OWNER_ALERTS_ENABLED=false` in the isolated process. The second switch skips the entire owner alert scan, including its in-app alerts. Both switches default to enabled. Leave `VOICE_CALL_ENABLED=false`. Use only disposable data and the intended recipient.
+Apply all current migrations through 026 before running this version. For a WhatsApp-only booking test set `BOOKING_EMAIL_ENABLED=false` and `OWNER_ALERTS_ENABLED=false` in the isolated process. The second switch skips the entire owner alert scan, including its in-app alerts. Both switches default to enabled. Leave `VOICE_CALL_ENABLED=false`. Use only disposable data and the intended recipient.
 
 Inspect outcomes without selecting recipient details.
 
@@ -69,7 +73,15 @@ WHERE reminder_type IN ('24_hours', '2_hours')
 ORDER BY reminder_id DESC LIMIT 10;
 ```
 
-An empty object means no results were recorded, including historical rows. External outcomes are `accepted`, `failed` or `disabled`. Acceptance records provider acknowledgement only. Confirm receipt separately. The in-app entry records whether a notification was created. A failed external channel leaves the booking reminder failed, with no sent timestamp. Later cycles retry only failed channels, up to three attempts in total. Rescheduling resets the results. Already accepted sends and existing in-app notifications are skipped on retry. A crash before the transaction commits can still cause a duplicate.
+An empty object means no results were recorded, including historical rows. External outcomes are `accepted`, `failed`, `unknown` or `disabled`. Acceptance records provider acknowledgement only; confirm receipt separately. The in-app entry records whether a notification was created. Workers claim a database lease, commit it, and checkpoint each channel before/after sending; they do not hold booking/reminder row locks during provider calls. Concurrent workers skip active claims. Definite failures retry only that channel, up to three attempts total, with one- and five-minute delays. Rescheduling advances the delivery generation and resets completed results, while any in-flight send is retained as `unknown` so the prior worker cannot trigger a duplicate send.
+
+A provider timeout, connection reset, or expired in-flight lease is recorded as `unknown` and is not automatically retried: without provider idempotency, acceptance may have occurred even if the acknowledgement was lost. This avoids automatic duplicate sends but requires manual review and can leave an undelivered reminder if the process stopped before the provider accepted it. Untouched channels are still processed. WhatsApp remains disabled until its entire dependency tree passes audit and the runtime is validated.
+
+### Time-based bay migration
+
+Migration `024_time_based_bay_reservations.sql` requires PostgreSQL's `btree_gist` extension in `public`; the migration role must be able to create it, or an administrator must preinstall it there. It fails transactionally if active bookings overlap on a bay or an active job-card bay differs from its active booking reservation. It does not repair or rewrite booking/job data. Migration `026_validate_active_job_bay_reservations.sql` repeats the job-card consistency check for databases where 024 was already recorded as applied before that preflight was added. Resolve any reported row through a separately reviewed data correction before retrying migrations.
+
+Rollback is not automatic. Migration 024 drops `job_active_bay_unique`; restoring that one-active-job-per-bay index can fail once time-based scheduling has created multiple active jobs in a bay. Review the current scheduling rules and data before any rollback.
 
 ## WhatsApp / voice — optional, disabled by default
 
@@ -84,6 +96,8 @@ npm ci --include=optional
 ```
 
 Install Chrome or Edge in its standard Windows location. Set `WHATSAPP_ENABLED=true` plus reminder configuration, restart and pair the terminal QR using your own account. Keep `.wwebjs_auth` private. Browser/WhatsApp version compatibility needs live validation. Do not enable it for the first backend demo.
+
+The backend Docker build omits optional packages by default. An isolated evaluation image can include them with `--build-arg INCLUDE_OPTIONAL_DEPENDENCIES=true`; the optional dependency tree still has 16 npm advisories after the compatible `unzipper` patch, so do not use that build mode for production.
 
 Keep `VOICE_CALL_ENABLED=false`. Paid voice calls are excluded from this release's verification. No voice calls were placed.
 

@@ -46,8 +46,6 @@ function initWhatsApp() {
       executablePath,
       timeout: 120000,
       args: [
-        "--no-sandbox",
-        "--disable-setuid-sandbox",
         "--disable-dev-shm-usage",
         "--disable-gpu",
       ],

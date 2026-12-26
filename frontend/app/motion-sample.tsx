@@ -1,10 +1,15 @@
 "use client";
 import { useId } from "react";
-import { motion, useReducedMotion } from "framer-motion";
+import { motion } from "framer-motion";
 import { CarFront, Gauge, Timer, Wrench } from "lucide-react";
 import { RecordTable } from "../components/record-table";
 import { Status } from "../components/feedback";
-import { Metric, Reveal, timing } from "../components/motion";
+import {
+  Metric,
+  Reveal,
+  timing,
+  useHydratedReducedMotion,
+} from "../components/motion";
 
 const jobs = [
   {
@@ -35,7 +40,7 @@ const jobs = [
 
 function Trend({ values }: { values: number[] }) {
   const id = useId();
-  const reduced = useReducedMotion();
+  const reduced = useHydratedReducedMotion();
   const path = values
     .map((v, i) => (i ? "L" : "M") + i * 20 + " " + (44 - v))
     .join(" ");

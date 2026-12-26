@@ -164,7 +164,12 @@ const cancelBooking = async (bookingId, customerId) => {
     );
 
     await client.query(
-      "UPDATE reminders SET status = 'cancelled' WHERE booking_id = $1 AND status = 'pending'",
+      `UPDATE reminders
+       SET status = 'cancelled',
+           retry_after = NULL,
+           delivery_claim_token = NULL,
+           delivery_lease_until = NULL
+       WHERE booking_id = $1 AND status IN ('pending', 'failed')`,
       [bookingId]
     );
 

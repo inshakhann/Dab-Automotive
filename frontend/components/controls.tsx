@@ -16,8 +16,8 @@ import {
   X,
 } from "lucide-react";
 
-import { motion, useReducedMotion } from "framer-motion";
-import { timing } from "./motion";
+import { motion } from "framer-motion";
+import { timing, useHydratedReducedMotion } from "./motion";
 
 type Base = Omit<ButtonHTMLAttributes<HTMLButtonElement>, "children"> & {
   loading?: boolean;
@@ -90,7 +90,7 @@ export function Dialog({
 }) {
   const ref = useRef<HTMLDialogElement>(null);
   const id = useId();
-  const reduced = useReducedMotion();
+  const reduced = useHydratedReducedMotion();
   useLayoutEffect(() => {
     const el = ref.current!;
     const previous = document.activeElement;
@@ -163,7 +163,7 @@ export function SlideConfirm({
   disabled?: boolean;
 }) {
   const [distance, setDistance] = useState(0);
-  const reduced = useReducedMotion();
+  const reduced = useHydratedReducedMotion();
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
   const locked = useRef(false);

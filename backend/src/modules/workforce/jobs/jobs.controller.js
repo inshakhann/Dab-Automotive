@@ -105,7 +105,17 @@ const uploadPhoto = async (req, res, next) => {
         const photoUrl=saved.photoUrl;
         const uploadedBy = req.user.id;
         const caption = req.body.caption || null;
-        const photo = await jobsService.savePhoto(jobId, photoUrl, uploadedBy, caption);
+        let photo;
+        try {
+            photo = await jobsService.savePhoto(jobId, photoUrl, uploadedBy, caption);
+        } catch (error) {
+            try {
+                await storage.deleteUpload(saved.filename);
+            } catch (cleanupError) {
+                console.error("Uploaded object cleanup failed:", cleanupError.code || cleanupError.name);
+            }
+            throw error;
+        }
         await refreshProgress(req,jobId,'photo');
         res.status(201).json({ success: true, message: "Photo uploaded", data: photo });
     } catch (error) {

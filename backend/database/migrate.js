@@ -1,10 +1,16 @@
 const fs = require("fs");
 const path = require("path");
 
-// Load backend/.env regardless of the terminal location.
-require("dotenv").config({
-  path: path.join(__dirname, "..", ".env"),
-});
+// Load local backend configuration regardless of terminal location. Environment
+// variables supplied by the shell remain authoritative.
+if (
+  process.env.NODE_ENV !== "production" &&
+  process.env.DAB_SKIP_DOTENV !== "1"
+) {
+  require("dotenv").config({
+    path: path.join(__dirname, "..", ".env"),
+  });
+}
 
 const pool = require("../src/config/db");
 

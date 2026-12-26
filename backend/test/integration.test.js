@@ -106,11 +106,18 @@ test("Dab Automotive PostgreSQL and HTTP integration", async (t) => {
     /_test$/,
     "Refusing a database whose name does not end in _test.",
   );
+  assert.ok(
+    ["127.0.0.1", "::1", "[::1]"].includes(url.hostname) &&
+      url.port &&
+      url.port !== "5432",
+    "Use a disposable PostgreSQL container bound to a non-default loopback port.",
+  );
   db = new Pool({ connectionString: raw });
   schema = "insha_test_" + crypto.randomBytes(6).toString("hex");
   await db.query(`CREATE SCHEMA ${schema}`);
   Object.assign(process.env, {
     NODE_ENV: "test",
+    DATABASE_URL: raw,
     PGHOST: url.hostname,
     PGPORT: url.port || "5432",
     PGUSER: decodeURIComponent(url.username),
@@ -154,6 +161,27 @@ test("Dab Automotive PostgreSQL and HTTP integration", async (t) => {
     mechanic = await adminCreate(
       "mechanic",
       "mechanic.integration@example.com",
+    );
+    await t.test(
+      "logout revokes the session and protected API access becomes unauthorized",
+      async () => {
+        const logoutUser = await register("logout.integration@example.com");
+        const logoutLogin = await login("logout.integration@example.com");
+        await api(
+          "POST",
+          "/api/auth/logout",
+          logoutLogin.access_token,
+          undefined,
+          200,
+        );
+        await api(
+          "GET",
+          "/api/users/me",
+          logoutLogin.access_token,
+          undefined,
+          401,
+        );
+      },
     );
     await t.test(
       "fresh migrations, reruns and bootstrap are safe",
@@ -228,6 +256,25 @@ test("Dab Automotive PostgreSQL and HTTP integration", async (t) => {
     await t.test(
       "registration validates, prevents privileged signup and duplicate email",
       async () => {
+        await api(
+          "POST",
+          "/api/auth/register",
+          null,
+          { email: "missing-fields.integration@example.com" },
+          400,
+        );
+        await api(
+          "POST",
+          "/api/auth/register",
+          null,
+          {
+            full_name: "Test User",
+            email: "invalid-email",
+            phone: "03000000000",
+            password,
+          },
+          400,
+        );
         const u = await register("public.integration@example.com");
         assert.equal(u.role, "customer");
         await api(

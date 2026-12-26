@@ -1,6 +1,9 @@
 const { verifyAccessToken } = require("../config/jwt");
 
-const { findUserById } = require("../modules/auth/auth.repository");
+const {
+  findUserById,
+  findWorkerStatusByUserId,
+} = require("../modules/auth/auth.repository");
 
 async function authenticate(req, res, next) {
   const authorization = req.get("Authorization") || "";
@@ -61,6 +64,16 @@ async function authenticate(req, res, next) {
       return res.status(401).json({
         success: false,
         message: "Session expired. Please log in again.",
+      });
+    }
+
+    if (
+      user.role === "mechanic" &&
+      (await findWorkerStatusByUserId(user.id)) === "Inactive"
+    ) {
+      return res.status(403).json({
+        success: false,
+        message: "Your mechanic profile is not active.",
       });
     }
 

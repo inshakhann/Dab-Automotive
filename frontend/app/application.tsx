@@ -36,7 +36,7 @@ import Profile from "./customer-profile";
 import Office from "./office";
 import Community from "./community";
 
-function Login() {
+function Login({ hydrated }: { hydrated: boolean }) {
   const tr=useTranslate();
   const dispatch=useAppDispatch();
   const auth=useAppSelector((state)=>state.auth);
@@ -47,7 +47,7 @@ function Login() {
     reset = mode === "reset-password",
     forgot = mode === "forgot-password";
   return (
-    <section className="card stack access">
+    <section className="card stack access" data-login-ready={hydrated}>
       <h2 className="h2">
         {tr(signup
           ? "Create account"
@@ -247,6 +247,8 @@ export default function Application({
       ["owner", "administrator", "store_manager"].includes(role));
   const key = allowed ? view : role === "guest" ? "login" : start;
   const [problem, report] = useState("");
+  const [hydrated, setHydrated] = useState(false);
+  useEffect(() => setHydrated(true), []);
   useEffect(() => {
     if (role === "guest") return;
     const check = () =>
@@ -265,14 +267,14 @@ export default function Application({
   async function navigate(i: Item) {
     if (i.key !== "logout") return go(i.key);
     try {
-      await api("logout", "POST");
+      await api("auth/logout", "POST");
       location.replace("/");
     } catch {
       report("Could not sign out. Please retry.");
     }
   }
   const content = (
-    <main id="main" className="app-main">
+    <main id="main" className="app-main" data-app-ready={hydrated}>
       <div style={{textAlign:"end"}}><LanguageButton /></div>
       <Fade>
         <div className="stack">
@@ -301,7 +303,7 @@ export default function Application({
           {key === "home" ? (
             <Home role={role} />
           ) : key === "login" ? (
-            <Login />
+            <Login hydrated={hydrated} />
           ) : key === "logout" ? (
             <Form
               submit="Sign out"

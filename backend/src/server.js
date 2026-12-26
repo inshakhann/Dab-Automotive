@@ -1,7 +1,14 @@
-// Load .env before importing the database or application.
-require("dotenv").config({
-  path: require("path").join(__dirname, "..", ".env"),
-});
+// Load local configuration only outside production. Shell/environment variables
+// take precedence, so a disposable DATABASE_URL or PG* override cannot be masked
+// by a value from .env.
+if (
+  process.env.NODE_ENV !== "production" &&
+  process.env.DAB_SKIP_DOTENV !== "1"
+) {
+  require("dotenv").config({
+    path: require("path").join(__dirname, "..", ".env"),
+  });
+}
 
 require("./config/encryption").encryptionKey();
 const app = require("./app");

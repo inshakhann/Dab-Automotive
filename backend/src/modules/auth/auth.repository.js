@@ -105,6 +105,15 @@ async function findUserById(id) {
   return result.rows[0];
 }
 
+async function findWorkerStatusByUserId(userId) {
+  const result = await pool.query(
+    "SELECT status FROM workers WHERE user_id = $1",
+    [userId],
+  );
+
+  return result.rows[0]?.status || null;
+}
+
 async function revokeUserTokens(userId) {
   await pool.query(
     `UPDATE users
@@ -121,5 +130,6 @@ module.exports = {
   withLoginUser,
   updateLoginState,
   findUserById,
+  findWorkerStatusByUserId,
   revokeUserTokens,
 };

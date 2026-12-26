@@ -6,9 +6,27 @@ const path = require("node:path"),
   assert = require("node:assert/strict");
 const root = path.resolve(__dirname, "../../backend"),
   back = require("node:module").createRequire(path.join(root, "package.json"));
+const frontendRoot = process.env.DAB_FRONTEND_TEST_ROOT
+  ? path.resolve(process.env.DAB_FRONTEND_TEST_ROOT)
+  : path.resolve(__dirname, "..");
 const { chromium } = require("playwright-core"),
   { Client } = back("pg");
 const random = () => crypto.randomBytes(32).toString("hex");
+function waitWithin(promise, message, timeoutMs = 9500) {
+  return new Promise((resolve, reject) => {
+    const timer = setTimeout(() => reject(Error(message)), timeoutMs);
+    promise.then(
+      (value) => {
+        clearTimeout(timer);
+        resolve(value);
+      },
+      (error) => {
+        clearTimeout(timer);
+        reject(error);
+      },
+    );
+  });
+}
 const dbName = "journey_" + random().slice(0, 14) + "_test";
 const e = back("dotenv").parse(fs.readFileSync(process.env.DAB_TEST_ENV_FILE || path.join(root, ".env")));
 assert(["127.0.0.1", "localhost"].includes(e.PGHOST));
@@ -45,6 +63,19 @@ Object.assign(process.env, pg, {
 });
 const master = new Client({ database: "postgres" }),
   password = "Db!" + random().slice(0, 18);
+Object.assign(process.env, {
+  DATABASE_URL:
+    "postgresql://" +
+    encodeURIComponent(pg.PGUSER) +
+    ":" +
+    encodeURIComponent(pg.PGPASSWORD) +
+    "@127.0.0.1:" +
+    pg.PGPORT +
+    "/" +
+    pg.PGDATABASE +
+    "?sslmode=disable",
+  PGSSLMODE: "disable",
+});
 let db,
   io,
   browser,
@@ -64,8 +95,13 @@ async function run() {
   const migration = cp.spawnSync(process.execPath, ["database/migrate.js"], {
     cwd: root,
     encoding: "utf8",
+    stdio: ["ignore", "pipe", "pipe"],
   });
-  assert.equal(migration.status, 0);
+  assert.equal(
+    migration.status,
+    0,
+    `Migration failed (status=${migration.status}, signal=${migration.signal || "none"}):\n${migration.stdout || ""}${migration.stderr || ""}`,
+  );
   db = back("./src/config/db");
   assert.equal(
     (await db.query("SELECT current_database() AS db")).rows[0].db,
@@ -75,8 +111,13 @@ async function run() {
   for (const name of Object.keys(email))
     if (name.startsWith("send")) email[name] = async () => {};
   let code;
+  let resolveOtpDelivery;
+  const otpDelivered = new Promise((resolve) => {
+    resolveOtpDelivery = resolve;
+  });
   email.sendPasswordResetOtp = async (_, otp) => {
     code = otp;
+    resolveOtpDelivery();
   };
   back("./src/integrations/sentiment.service").analyzeWithBert = async () =>
     null;
@@ -177,19 +218,20 @@ async function run() {
     },
     manager,
   );
-  mark("Production frontend and Chrome");
+  mark("Local frontend and Chrome");
   web = cp.spawn(
     process.execPath,
     [
       "node_modules/next/dist/bin/next",
-      "start",
+      "dev",
+      "--webpack",
       "-H",
       "127.0.0.1",
       "-p",
       String(port),
     ],
     {
-      cwd: path.resolve(__dirname, ".."),
+      cwd: frontendRoot,
       env: { ...safeEnv, NEXT_TELEMETRY_DISABLED: "1", DAB_API_URL: origin },
       windowsHide: true,
       stdio: ["ignore", "pipe", "pipe"],
@@ -198,25 +240,48 @@ async function run() {
   await new Promise((resolve, reject) => {
     const timer = setTimeout(() => reject(Error("startup")), 20000);
     web.stdout.on("data", (s) => {
-      if (/Ready/i.test(s)) {
+      const text = s.toString();
+      if (/Ready/i.test(text)) {
         clearTimeout(timer);
         resolve();
+      }
+      if (/Error|Warning/i.test(text)) {
+        console.log(
+          "Local frontend stdout",
+          text.replace(/\?[^\s]*/g, "?[redacted]").slice(0, 180),
+        );
       }
     });
     web.on("exit", () => {
       clearTimeout(timer);
       reject(Error("exit"));
     });
-    web.stderr.on("data", (s) =>
-      console.log(
-        "Production frontend diagnostic",
-        s
-          .toString()
-          .match(/(TypeError|Error|ReferenceError): [a-zA-Z ._]+/)?.[0]
-          ?.slice(0, 90),
-      ),
-    );
+    web.stderr.on("data", (s) => {
+      const text = s.toString();
+      console.log("Local frontend stderr", text.slice(0, 180));
+    });
   });
+  let frontendReady;
+  let frontendFailure;
+  const readyDeadline = Date.now() + 60000;
+  while (Date.now() < readyDeadline) {
+    try {
+      frontendReady = await fetch(url, {
+        signal: AbortSignal.timeout(5000),
+      });
+      if (frontendReady.ok) break;
+    } catch (error) {
+      frontendFailure = error;
+    }
+    await new Promise((resolve) => setTimeout(resolve, 250));
+  }
+  assert.equal(
+    frontendReady?.status,
+    200,
+    `Local frontend did not finish compiling: ${
+      frontendFailure instanceof Error ? frontendFailure.name : "no response"
+    }`,
+  );
   browser = await chromium.launch({
     channel: "chrome",
     headless: true,
@@ -230,6 +295,13 @@ async function run() {
     });
     p.setDefaultTimeout(9500);
     p.on("pageerror", () => errors.push("page error"));
+    p.on("console", (message) => {
+      if (
+        message.type() === "error" &&
+        /tree hydrated|hydration/i.test(message.text())
+      )
+        errors.push("hydration mismatch");
+    });
     p.on("response", (r) => {
       if (r.url().includes("/api/"))
         last = new URL(r.url()).pathname + " " + r.status();
@@ -237,8 +309,12 @@ async function run() {
     return p;
   };
   const visit = async (p, view) => {
-    const openView = () =>
-      p.goto(url + "/?view=" + view, { waitUntil: "networkidle" });
+    const openView = async () => {
+      await p.goto(url + "/?view=" + view, { waitUntil: "networkidle" });
+      await p.locator('[data-app-ready="true"]').waitFor();
+      if (view === "login")
+        await p.locator('[data-login-ready="true"]').waitFor();
+    };
     try {
       await openView();
     } catch (err) {
@@ -264,17 +340,85 @@ async function run() {
   const show = (p, s) => p.getByText(s, { exact: true }).first().waitFor();
   const login = async (role) => {
     const p = await open();
+    const consoleErrors = [];
+    p.on("console", (message) => {
+      if (message.type() === "error") consoleErrors.push("console error");
+    });
+    p.on("pageerror", () => consoleErrors.push("page error"));
     await visit(p, "login");
+    const before = new URL(p.url());
+    const safeUrl = (parsed) =>
+      parsed.pathname +
+      (parsed.search
+        ? "?" + [...new Set([...parsed.searchParams.keys()])].join("&")
+        : "");
+    await click(p, "Create account");
+    await p.locator('[name="full_name"]').waitFor();
+    await click(p, "Sign in");
+    await p.locator('[name="full_name"]').waitFor({ state: "detached" });
     await fill(p, "email", role + "@example.invalid");
     await fill(p, "password", password);
+    let resolveLoginResponse;
+    let rejectLoginResponse;
+    const loginResponsePromise = new Promise((resolve, reject) => {
+      resolveLoginResponse = resolve;
+      rejectLoginResponse = reject;
+    });
+    await p.route("**/api/auth/login", async (route) => {
+      try {
+        const response = await route.fetch();
+        const data = await response.json();
+        resolveLoginResponse({
+          status: response.status(),
+          message:
+            typeof data?.message === "string" ? data.message : "No message",
+        });
+        await route.fulfill({
+          response,
+          body: JSON.stringify(data),
+        });
+      } catch (error) {
+        rejectLoginResponse(error);
+        throw error;
+      }
+    });
     await click(p, "Sign in");
-    await p.waitForURL(url + "/");
+    const response = await waitWithin(
+      loginResponsePromise,
+      "The login API POST was not observed.",
+    );
+    const safeMessage = response.message;
+    console.log(
+      "Login journey",
+      role,
+      "before",
+      safeUrl(before),
+      "after-submit",
+      safeUrl(new URL(p.url())),
+      "POST /api/auth/login",
+      response.status,
+      safeMessage,
+      "browser-errors",
+      consoleErrors.length,
+    );
+    assert.equal(response.status, 200, `Login failed: ${safeMessage}`);
+    await p.waitForURL(url + "/", { waitUntil: "domcontentloaded" });
     await p.waitForLoadState("networkidle");
     assert(
       (await p.context().cookies()).some(
         (c) => c.name === "dab_access" && c.httpOnly,
       ),
     );
+    const sessionResponse = await p.request.get(url + "/api/users/me");
+    assert.equal(sessionResponse.status(), 200, "Authenticated session check failed");
+    const session = await sessionResponse.json();
+    const expectedRole = role === "other" ? "customer" : role;
+    assert.equal(
+      session.user?.role,
+      expectedRole,
+      "Login resolved to the wrong role",
+    );
+    console.log("Login final URL", safeUrl(new URL(p.url())), "session role", session.user.role);
     return p;
   };
   const size = async (p, width) => {
@@ -322,6 +466,10 @@ async function run() {
   await click(guest, "Forgot password?");
   await click(guest, "Request code");
   await show(guest, "Enter your code");
+  await waitWithin(
+    otpDelivered,
+    "Test OTP delivery did not complete.",
+  );
   assert(code);
   await fill(guest, "otp", code);
   const fresh = "New" + password;
@@ -576,7 +724,22 @@ async function run() {
     },
   });
   assert.equal(adminSettings.status(), 200);
-  await visit(c,"assistant");await fill(c,"content","Opening hours");await click(c,"Send");await c.locator('[aria-live="polite"]').getByText(/9:00 AM to 7:00 PM/).waitFor()
+  await visit(c, "assistant");
+  await fill(c, "content", "Opening hours");
+  const hoursResponse = c.waitForResponse(
+    (response) =>
+      response.request().method() === "POST" &&
+      new URL(response.url()).pathname === "/api/agents/general/message",
+    { timeout: 20000 },
+  );
+  await click(c, "Send");
+  const hoursResult = await hoursResponse;
+  assert.equal(hoursResult.status(), 200);
+  assert.match((await hoursResult.json()).reply, /9:00 AM to 7:00 PM/);
+  await c
+    .locator('[aria-live="polite"]')
+    .getByText(/9:00 AM to 7:00 PM/)
+    .waitFor();
   await fill(c, "content", "Packages");
   await click(c, "Send");
   await c.getByText(/Inspection plan - PKR/).waitFor();
@@ -644,6 +807,11 @@ async function run() {
   await visit(c, "logout");
   await click(c, "Sign out");
   await c.waitForURL(url + "/");
+  assert.equal(
+    (await c.context().cookies()).some((cookie) => cookie.name === "dab_access"),
+    false,
+    "Logout must clear the HttpOnly access cookie",
+  );
   assert.equal((await c.request.get(url + "/api/users/me")).status(), 401);
   if (errors.length) throw Error(errors.join(", "));
   mark("PASS");

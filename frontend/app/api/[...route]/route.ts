@@ -52,7 +52,7 @@ async function handler(
       process.env.DAB_DEMO === "1" ? "dab_demo_access" : "dab_access",
     )?.value;
     const h = new Headers();
-    if (token && !path.startsWith("auth/"))
+    if (token && (!path.startsWith("auth/") || path === "auth/logout"))
       h.set("Authorization", "Bearer " + token);
     const type = req.headers.get("content-type");
     if (type) h.set("Content-Type", type);
@@ -89,6 +89,7 @@ async function handler(
     const access = data.access_token;
     delete data.access_token;
     const result = NextResponse.json(data, { headers, status: r.status });
+    if (path === "auth/logout" && r.ok) return clear(result);
     if (path === "auth/login" && r.ok) {
       if (!access) return fail("Missing session.", 502);
       result.cookies.set(
@@ -99,7 +100,23 @@ async function handler(
     }
     if (r.status === 401 && !path.startsWith("auth/")) return clear(result);
     return result;
-  } catch {
+  } catch (error) {
+    const failure =
+      error instanceof Error ? error.name : "UnknownError";
+    const causeCode =
+      error instanceof Error &&
+      "cause" in error &&
+      error.cause &&
+      typeof error.cause === "object" &&
+      "code" in error.cause &&
+      typeof error.cause.code === "string"
+        ? error.cause.code
+        : "";
+    console.error(
+      "API proxy request failed:",
+      failure,
+      causeCode || "no-network-code",
+    );
     return fail("Cannot reach the workshop server. Please retry.", 502);
   }
 }

@@ -12,9 +12,14 @@ export async function readSession(): Promise<{
   )?.value;
   if (!token) return { role: "guest" };
   try {
+    if (process.env.NODE_ENV === "production" && !process.env.DAB_API_URL?.trim())
+      throw Error("DAB_API_URL is required in production.");
     const base = new URL(
       process.env.DAB_API_URL || "http://127.0.0.1:5000/api/",
     );
+    if (process.env.NODE_ENV === "production" &&
+        (base.protocol !== "https:" || ["localhost", "127.0.0.1", "[::1]"].includes(base.hostname)))
+      throw Error("Production DAB_API_URL must use HTTPS.");
     if (
       base.protocol !== "https:" &&
       !["localhost", "127.0.0.1", "[::1]"].includes(base.hostname)

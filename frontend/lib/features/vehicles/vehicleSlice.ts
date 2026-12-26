@@ -10,11 +10,20 @@ export const fetchVehicles = createAsyncThunk(
     const records = data?.records;
     return Array.isArray(records) ? records as ApiRow[] : [];
   },
+  {
+    condition: (_, { getState }) => {
+      const state = getState() as { vehicles: { loading: boolean } };
+      return !state.vehicles.loading;
+    },
+  },
 );
 
 export const saveVehicle = createAsyncThunk(
   "vehicles/save",
-  async (payload: ApiRow) => apiRequest("vehicles", "POST", payload),
+  async (payload: ApiRow) => {
+    const response = await apiRequest("vehicles", "POST", payload);
+    return response.data as ApiRow;
+  },
 );
 
 const vehicleSlice = createSlice({
@@ -41,7 +50,7 @@ const vehicleSlice = createSlice({
       })
       .addCase(saveVehicle.fulfilled, (state, action) => {
         state.loading = false;
-        state.items = [action.payload.data as ApiRow, ...state.items];
+        state.items = [action.payload, ...state.items];
       })
       .addCase(saveVehicle.rejected, (state, action) => {
         state.loading = false;

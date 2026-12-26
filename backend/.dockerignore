@@ -7,4 +7,5 @@ dab-adb-voice-agent/node_modules
 .wwebjs_auth
 .git
 coverage
+uploads
 npm-debug.log

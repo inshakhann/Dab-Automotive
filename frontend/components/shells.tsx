@@ -1,6 +1,6 @@
 "use client";
-import { motion, useReducedMotion } from "framer-motion";
-import { timing } from "./motion";
+import { motion } from "framer-motion";
+import { timing, useHydratedReducedMotion } from "./motion";
 import { Word, useTranslate } from "../lib/language";
 import { useEffect, useState, type ReactNode } from "react";
 import {
@@ -198,7 +198,7 @@ export function StaffShell({
   children,
   onSwitch,
 }: Props & { role: Staff; unread?: number }) {
-  const reduced = useReducedMotion();
+  const reduced = useHydratedReducedMotion();
   const [compact, setCompact] = useState(false);
   const [dialog, setDialog] = useState<"menu" | "search" | "account">();
   const [query, setQuery] = useState("");

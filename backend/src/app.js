@@ -1,4 +1,5 @@
 const express = require("express");
+const helmet = require("helmet");
 const healthRoutes = require("./routes/health.routes");
 const authRoutes = require("./modules/auth/auth.routes");
 const userRoutes = require("./modules/users/users.routes");
@@ -11,12 +12,33 @@ const dashboardRoutes = require("./modules/dashboard/dashboard.routes");
 const swaggerUi = require("swagger-ui-express");
 const openapi = require("../docs/openapi.json");
 const app = express();
+// Forwarded headers remain untrusted unless the immediate proxy is allowlisted.
+const configuredTrustedProxies = process.env.TRUSTED_PROXY_CIDRS?.trim();
+const trustedProxies = configuredTrustedProxies
+  ? configuredTrustedProxies.split(",").map((proxy) => proxy.trim())
+  : [];
+if (trustedProxies.some((proxy) => !proxy)) {
+  throw new Error("TRUSTED_PROXY_CIDRS must be a comma-separated list of proxy IPs or CIDRs.");
+}
+if (process.env.TRUST_PROXY_HOPS?.trim()) {
+  throw new Error("TRUST_PROXY_HOPS is no longer supported; configure TRUSTED_PROXY_CIDRS.");
+}
+try {
+  app.set("trust proxy", trustedProxies.length ? trustedProxies : false);
+} catch {
+  throw new Error("TRUSTED_PROXY_CIDRS must contain valid proxy IPs or CIDRs.");
+}
 app.disable("x-powered-by");
+app.use(helmet({
+  contentSecurityPolicy: false,
+  crossOriginEmbedderPolicy: false,
+}));
 // Permit only the explicitly configured frontend origin.
 app.use((req,res,next)=>{
  const origin=process.env.CLIENT_URL?.replace(/\/$/,'');
  if(origin&&req.headers.origin===origin){
   res.setHeader('Access-Control-Allow-Origin',origin);res.vary('Origin');
+  res.setHeader('Access-Control-Allow-Credentials','true');
   res.setHeader('Access-Control-Allow-Headers','Authorization, Content-Type');
   res.setHeader('Access-Control-Allow-Methods','GET, POST, PUT, PATCH, DELETE, OPTIONS');
   if(req.method==='OPTIONS')return res.sendStatus(204);

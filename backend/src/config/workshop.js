@@ -2,7 +2,9 @@ const fs = require("node:fs");
 const path = require("node:path");
 const file = path.resolve(__dirname, "../../.env.workshop");
 // Optional machine-specific workshop overrides. Never forward arbitrary env values.
-const local = fs.existsSync(file)
+const local = process.env.DAB_SKIP_DOTENV === "1"
+  ? {}
+  : fs.existsSync(file)
   ? require("dotenv").parse(fs.readFileSync(file))
   : {};
 const hours = "9:00 AM to 7:00 PM (Pakistan time)";

@@ -1,5 +1,6 @@
 // FILE: src/modules/workforce/workers/workers.repo.js
 const db = require('../../../config/db');
+const { transaction } = require('../../../common/database');
 
 // 1. Naya Worker create karna
 const createWorker = async (workerData) => {
@@ -37,31 +38,38 @@ const getAllWorkers = async ({limit=100,offset=0}={}) => {
 // 3. Worker Update karna
 const updateWorker = async (workerId, updateData) => {
     const { designation, skills, shift_start, shift_end, status } = updateData;
-    const query = `
-        UPDATE workers
-        SET 
-            designation = COALESCE($1, designation),
-            skills = COALESCE($2, skills),
-            shift_start = COALESCE($3, shift_start),
-            shift_end = COALESCE($4, shift_end),
-            status = COALESCE($5, status)
-        WHERE id = $6
-        RETURNING *;
-    `;
-    const result = await db.query(query, [designation, skills, shift_start, shift_end, status, workerId]);
-    return result.rows[0];
+    return transaction(async (client) => {
+        const current = (await client.query(
+            'SELECT user_id,status FROM workers WHERE id=$1 FOR UPDATE',
+            [workerId],
+        )).rows[0];
+        if (!current) return null;
+
+        const result = await client.query(`
+            UPDATE workers
+            SET
+                designation = COALESCE($1, designation),
+                skills = COALESCE($2, skills),
+                shift_start = COALESCE($3, shift_start),
+                shift_end = COALESCE($4, shift_end),
+                status = COALESCE($5, status)
+            WHERE id = $6
+            RETURNING *;
+        `, [designation, skills, shift_start, shift_end, status, workerId]);
+
+        if (current.status !== result.rows[0].status) {
+            await client.query(
+                'UPDATE users SET token_version=token_version+1,updated_at=CURRENT_TIMESTAMP WHERE id=$1',
+                [current.user_id],
+            );
+        }
+        return result.rows[0];
+    });
 };
 
 // 4. Worker Soft Delete (Deactivate - history mehfooz rehti hai)
 const deactivateWorker = async (workerId) => {
-    const query = `
-        UPDATE workers
-        SET status = 'Inactive'
-        WHERE id = $1
-        RETURNING *;
-    `;
-    const result = await db.query(query, [workerId]);
-    return result.rows[0];
+    return updateWorker(workerId, { status: 'Inactive' });
 };
 
 // Helper: Logged-in user_id se worker record nikalna
