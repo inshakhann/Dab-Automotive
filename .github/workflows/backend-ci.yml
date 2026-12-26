@@ -30,6 +30,7 @@ jobs:
           --health-retries=10
     env:
       NODE_ENV: test
+      PGSSLMODE: disable
       PGHOST: 127.0.0.1
       PGPORT: "5432"
       PGDATABASE: dab_automotive_test
