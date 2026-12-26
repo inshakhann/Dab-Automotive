@@ -49,8 +49,8 @@ function Accounts({ owner }: { owner: boolean }) {
   return (
     <Read path="users/me">
       {({ user }) => (
-        <>
-          <details className="card">
+        <section className="screen-accounts">
+          <details className="card account-create">
             <summary><Word>Create approved account</Word></summary>
             <Form
               fields={[...profile, role, "password:password"]}
@@ -76,7 +76,7 @@ function Accounts({ owner }: { owner: boolean }) {
             render={(r, refresh) => {
               const path = "users/" + r.id;
               return (
-                <>
+                <article className="account-record" data-status={r.status}>
                   <h2 className="h3">{r.full_name}</h2>
                   <Facts data={r} omit={["full_name"]} />
                   {user.id !== r.id &&
@@ -128,11 +128,11 @@ function Accounts({ owner }: { owner: boolean }) {
                         </details>
                       )
                     ))}
-                </>
+                </article>
               );
             }}
           />
-        </>
+        </section>
       )}
     </Read>
   );
@@ -156,6 +156,7 @@ export default function Office({
       return <Accounts owner={owner} />;
     case "audit":
       return (
+        <section className="screen-audit">
         <List
           path="audit-logs"
           paged
@@ -167,12 +168,13 @@ export default function Office({
             "start_date:date?",
             "end_date:date?",
           ]}
-          render={(r) => <Facts data={r} />}
+          render={(r) => <article className="audit-record"><Facts data={r} /></article>}
         />
+        </section>
       );
     case "settings":
       return (
-        <>
+        <section className="screen-settings">
           <p>
             Provider keys stay private. Google services and generative guidance
             remain unverified. Prompt changes do not alter deterministic booking
@@ -180,9 +182,13 @@ export default function Office({
           </p>
           <Read path="settings">
             {({ settings }, refresh) => (
-              <div className="records">
+              <div className="records settings-grid">
                 {settings.map((s: Row) => (
-                  <section className="card stack" key={s.key}>
+                  <section
+                    className="card stack setting-card"
+                    key={s.key}
+                    data-setting-type={s.type}
+                  >
                     <h2 className="h4">{s.key}</h2>
                     {s.type === "secret" ? (
                       <>
@@ -272,13 +278,13 @@ export default function Office({
               </div>
             )}
           </Read>
-        </>
+        </section>
       );
     case "expenses":
       return (
-        <>
+        <section className="screen-expenses">
           {owner && (
-            <details className="card">
+            <details className="card expense-create">
               <summary><Word>New expense</Word></summary>
               <Form
                 fields={expense}
@@ -299,7 +305,7 @@ export default function Office({
               "end_date:date?",
             ]}
             render={(r, refresh) => (
-              <>
+              <article className="expense-record">
                 <Facts data={r} />
                 {owner && (
                   <details>
@@ -323,21 +329,22 @@ export default function Office({
                     />
                   </details>
                 )}
-              </>
+              </article>
             )}
           />
-        </>
+        </section>
       );
     default:
       return (
-        <>
+        <section className={"screen-finance screen-" + view}>
           {view === "dashboard" && (
-            <div className="actions">
+            <div className="actions finance-tools">
               <Link to="services"><Word>Services & packages</Word></Link>
               <Link to="pickups">Pickups</Link>
               <Link to="reports"><Word>Profit & loss</Word></Link>
             </div>
           )}
+          <div className="finance-date-filter">
           <Form
             fields={range}
             initial={dates}
@@ -349,6 +356,7 @@ export default function Office({
               set(v);
             }}
           />
+          </div>
           <Read
             path={
               (view === "dashboard"
@@ -359,12 +367,12 @@ export default function Office({
             }
           >
             {(r) => (
-              <section className="card">
+              <section className="card finance-report">
                 <Finance data={r.dashboard || r.report} />
               </section>
             )}
           </Read>
-        </>
+        </section>
       );
   }
 }

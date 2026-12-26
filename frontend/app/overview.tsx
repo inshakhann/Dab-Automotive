@@ -4,9 +4,15 @@ import { Facts, Link, money, when, type Row } from "./ui";
 import { Button } from "../components/controls";
 import { ArrowUpRight, Printer } from "lucide-react";
 type Tile = [string, number | string | null | undefined, string];
-function Tiles({ items }: { items: Tile[] }) {
+function Tiles({
+  items,
+  className = "",
+}: {
+  items: Tile[];
+  className?: string;
+}) {
   return (
-    <div className="metrics">
+    <div className={"metrics " + className}>
       {items.map(([name, value, to], index) => (
         <Metric
           key={name}
@@ -32,7 +38,7 @@ function Feed({
   detail?: boolean;
 }) {
   return (
-    <section className="card stack">
+    <section className="card stack dashboard-feed" data-destination={to}>
       <h2 className="h3">{name}</h2>
       {items.length ? (
         items.map((v, i) => (
@@ -95,8 +101,9 @@ function Feed({
 }
 export function GarageOverview({ data: d }: { data: Row }) {
   return (
-    <>
+    <section className="customer-dashboard">
       <Tiles
+        className="customer-metrics"
         items={[
           ["Vehicles", d.stats.registeredVehiclesCount, "vehicles"],
           ["Active bookings", d.stats.activeBookingsCount, "myBookings"],
@@ -104,7 +111,7 @@ export function GarageOverview({ data: d }: { data: Row }) {
           ["Unread alerts", d.stats.unreadNotifications, "notifications"],
         ]}
       />
-      <div className="records">
+      <div className="records customer-dashboard-grid">
         <Feed name="Repairs in progress" items={d.repairs} to="jobs" detail />
         <Feed name="Appointments" items={d.activeBookings} to="myBookings" />
         <Feed name="Recent orders" items={d.orders} to="myOrders" detail />
@@ -119,20 +126,21 @@ export function GarageOverview({ data: d }: { data: Row }) {
           to="notifications"
         />
       </div>
-    </>
+    </section>
   );
 }
 export function ShiftOverview({ data: d }: { data: Row }) {
   return (
-    <>
+    <section className="mechanic-dashboard">
       <Tiles
+        className="mechanic-metrics"
         items={[
           ["Today's jobs", d.activeJobs?.length, "assigned"],
           ["Other active jobs", d.otherActiveJobs?.length, "assigned"],
           ["Pending requests", d.pendingRequisitions?.length, "requests"],
         ]}
       />
-      <div className="records">
+      <div className="records mechanic-dashboard-grid">
         <Feed
           name="Unread notifications"
           items={d.notifications}
@@ -151,19 +159,20 @@ export function ShiftOverview({ data: d }: { data: Row }) {
           to="requests"
         />
       </div>
-      <section className="card stack">
+      <section className="card stack attendance-summary">
         <h2 className="h3">
           <Word>Today's attendance</Word>
         </h2>
         <Facts data={d.todayAttendance || "No attendance yet"} />
       </section>
-    </>
+    </section>
   );
 }
 export function StockOverview({ data: d }: { data: Row }) {
   return (
-    <>
+    <section className="inventory-dashboard">
       <Tiles
+        className="inventory-metrics"
         items={[
           ["Low stock", d.low_stock_count, "inventory"],
           ["Reserved units", d.reserved_stock, "inventory"],
@@ -171,7 +180,7 @@ export function StockOverview({ data: d }: { data: Row }) {
           ["New orders", d.pending_orders, "orders"],
         ]}
       />
-      <div className="records">
+      <div className="records inventory-dashboard-grid">
         <Feed name="Reorder soon" items={d.low_stock} to="inventory" />
         <Feed
           name="Stock movements"
@@ -179,7 +188,7 @@ export function StockOverview({ data: d }: { data: Row }) {
           to="transactions"
         />
       </div>
-    </>
+    </section>
   );
 }
 export function Finance({ data: d }: { data: Row }) {
@@ -187,7 +196,7 @@ export function Finance({ data: d }: { data: Row }) {
     amount = (value: number | null) =>
       value == null ? "Unavailable" : money(value);
   return (
-    <section className="stack finance">
+    <section className="stack finance financial-dashboard">
       <h2 className="h2">
         <Word>Profit & loss</Word>
       </h2>
@@ -201,16 +210,17 @@ export function Finance({ data: d }: { data: Row }) {
         </p>
       )}
       <Tiles
+        className="finance-metrics"
         items={[
           ["Revenue", amount(r.revenue), "reports"],
           ["Expenses", amount(r.expenses.total), "expenses"],
           ["Net result", amount(r.net_profit_loss), "reports"],
         ]}
       />
-      <div className="records">
+      <div className="records revenue-sources">
         {Object.entries(r.revenue_sources as Record<string, Row>).map(
           ([name, source]) => (
-            <article className="card stack" key={name}>
+            <article className="card stack revenue-source" key={name}>
               <h3 className="h3 capitalize">{name}</h3>
               <strong>
                 {source.available ? amount(source.total) : "Unavailable"}

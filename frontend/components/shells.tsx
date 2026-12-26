@@ -2,7 +2,7 @@
 import { motion } from "framer-motion";
 import { timing, useHydratedReducedMotion } from "./motion";
 import { Word, useTranslate } from "../lib/language";
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import {
   Bell,
   Menu,
@@ -27,6 +27,7 @@ import {
   Clock,
   MessageSquare,
   Wallet,
+  X,
 } from "lucide-react";
 import {
   accountItems,
@@ -42,6 +43,7 @@ import {
 } from "../lib/navigation";
 import { Button, Dialog } from "./controls";
 import { Avatar } from "./media";
+import type { ApiRow } from "../lib/api";
 
 type Props = {
   active: Destination;
@@ -194,13 +196,26 @@ export function StaffShell({
   role,
   active,
   unread,
+  notificationItems = [],
+  notificationLoading = false,
+  notificationError = "",
+  onLoadNotifications,
   onNavigate,
   children,
   onSwitch,
-}: Props & { role: Staff; unread?: number }) {
+}: Props & {
+  role: Staff;
+  unread?: number;
+  notificationItems?: ApiRow[];
+  notificationLoading?: boolean;
+  notificationError?: string;
+  onLoadNotifications?: () => void;
+}) {
   const reduced = useHydratedReducedMotion();
   const [compact, setCompact] = useState(false);
   const [dialog, setDialog] = useState<"menu" | "search" | "account">();
+  const [notificationsOpen, setNotificationsOpen] = useState(false);
+  const notificationAnchor = useRef<HTMLDivElement>(null);
   const [query, setQuery] = useState("");
   const tr = useTranslate();
   const sections = groups(role);
@@ -212,9 +227,11 @@ export function StaffShell({
   );
   const choose = (i: Item) => {
     setDialog(undefined);
+    setNotificationsOpen(false);
     onNavigate(i);
   };
   const search = () => {
+    setNotificationsOpen(false);
     setQuery("");
     setDialog("search");
   };
@@ -232,6 +249,31 @@ export function StaffShell({
     window.addEventListener("keydown", hotkey);
     return () => window.removeEventListener("keydown", hotkey);
   }, []);
+  useEffect(() => {
+    if (!notificationsOpen) return;
+    function dismissOutside(event: PointerEvent) {
+      if (!notificationAnchor.current?.contains(event.target as Node))
+        setNotificationsOpen(false);
+    }
+    function dismissOnEscape(event: KeyboardEvent) {
+      if (event.key !== "Escape") return;
+      setNotificationsOpen(false);
+      notificationAnchor.current
+        ?.querySelector<HTMLButtonElement>(".bell")
+        ?.focus({ preventScroll: true });
+    }
+    document.addEventListener("pointerdown", dismissOutside);
+    document.addEventListener("keydown", dismissOnEscape);
+    return () => {
+      document.removeEventListener("pointerdown", dismissOutside);
+      document.removeEventListener("keydown", dismissOnEscape);
+    };
+  }, [notificationsOpen]);
+  function toggleNotifications() {
+    const opening = !notificationsOpen;
+    setNotificationsOpen(opening);
+    if (opening) onLoadNotifications?.();
+  }
   function links(collapsed: boolean) {
     return (
       <nav aria-label="Staff navigation">
@@ -333,18 +375,141 @@ export function StaffShell({
               <Command size={14} />
             </kbd>
           </button>
-          <Button
-            className="bell"
-            variant="icon"
-            aria-label={
-              "Notifications" +
-              (unread === undefined ? "" : ", " + unread + " unread")
-            }
-            onClick={() => choose(item("notifications"))}
-          >
-            <Bell size={22} />
-            {!!unread && <span>{unread > 99 ? "99+" : unread}</span>}
-          </Button>
+          <div className="notification-anchor" ref={notificationAnchor}>
+            <Button
+              className="bell"
+              variant="icon"
+              aria-label={
+                "Notifications" +
+                (unread === undefined ? "" : ", " + unread + " unread")
+              }
+              aria-expanded={notificationsOpen}
+              onClick={toggleNotifications}
+            >
+              <Bell size={22} />
+              {!!unread && <span>{unread > 99 ? "99+" : unread}</span>}
+            </Button>
+            {notificationsOpen && (
+              <section
+                className="notification-popover"
+                id="staff-notifications"
+                role="region"
+                aria-label={tr("Notifications")}
+                aria-busy={notificationLoading || undefined}
+              >
+                <div className="notification-heading">
+                  <div>
+                    <h2 id="staff-notifications-title" className="h4">
+                      <Word>Notifications</Word>
+                    </h2>
+                    <p className="notification-count">
+                      {unread ?? 0} <Word>unread</Word>
+                    </p>
+                  </div>
+                  <Button
+                    variant="icon"
+                    className="notification-close"
+                    aria-label="Close notifications"
+                    onClick={() => setNotificationsOpen(false)}
+                  >
+                    <X size={18} />
+                  </Button>
+                </div>
+                {notificationLoading ? (
+                  <div
+                    className="notification-loading"
+                    role="status"
+                    aria-label="Loading notifications"
+                  >
+                    <span />
+                    <span />
+                    <span />
+                  </div>
+                ) : notificationError ? (
+                  <div className="notification-feedback">
+                    <p role="alert">{notificationError}</p>
+                    {onLoadNotifications && (
+                      <Button
+                        variant="outline"
+                        onClick={onLoadNotifications}
+                      >
+                        <Word>Retry</Word>
+                      </Button>
+                    )}
+                  </div>
+                ) : notificationItems.length ? (
+                  <ul className="notification-list">
+                    {notificationItems.map((notice, index) => {
+                      const title =
+                        typeof notice.title === "string" && notice.title.trim()
+                          ? notice.title
+                          : typeof notice.type === "string" && notice.type.trim()
+                            ? notice.type
+                            : "Notification";
+                      const message =
+                        typeof notice.message === "string"
+                          ? notice.message.trim()
+                          : "";
+                      const createdAt =
+                        typeof notice.created_at === "string"
+                          ? notice.created_at
+                          : "";
+                      const timestamp = Date.parse(createdAt);
+                      const key =
+                        typeof notice.id === "string" ||
+                        typeof notice.id === "number"
+                          ? notice.id
+                          : `${createdAt}-${index}`;
+                      return (
+                        <li key={key}>
+                          <button
+                            className="notification-item"
+                            data-unread={notice.is_read === false}
+                            aria-label={`${notice.is_read === false ? "Unread" : "Read"}: ${title}${message ? ". " + message : ""}`}
+                            onClick={() => choose(item("notifications"))}
+                          >
+                            <span
+                              className="notification-status"
+                              aria-hidden="true"
+                            />
+                            <span className="notification-copy">
+                              <strong>{title}</strong>
+                              {message && <span>{message}</span>}
+                              {Number.isFinite(timestamp) && (
+                                <time dateTime={createdAt}>
+                                  {new Intl.DateTimeFormat(undefined, {
+                                    timeZone: "Asia/Karachi",
+                                    dateStyle: "medium",
+                                    timeStyle: "short",
+                                  }).format(timestamp)}
+                                </time>
+                              )}
+                            </span>
+                          </button>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                ) : (
+                  <p className="notification-empty" role="status">
+                    {onLoadNotifications
+                      ? tr("You're all caught up.")
+                      : tr(
+                          "Notification preview is unavailable in this component showcase.",
+                        )}
+                  </p>
+                )}
+                <Button
+                  variant="ghost"
+                  className="notification-view-all"
+                  onClick={() => choose(item("notifications"))}
+                >
+                  <Word>View all notifications</Word>
+                  <ArrowUpRight size={16} aria-hidden="true" />
+                </Button>
+              </section>
+            )}
+          </div>
         </header>
         {children}
       </div>

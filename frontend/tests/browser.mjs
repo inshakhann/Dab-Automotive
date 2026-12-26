@@ -4,7 +4,9 @@ import { createRequire } from "node:module";
 const require = createRequire(import.meta.url);
 const browser = await chromium.launch({ channel: "chrome", headless: true });
 const base =
-  "http://127.0.0.1:" + (process.env.PREVIEW_PORT === "3101" ? "3101" : "3100");
+  process.env.PREVIEW_URL ||
+  "http://127.0.0.1:" +
+    (process.env.PREVIEW_PORT === "3101" ? "3101" : "3100");
 const errors = [];
 try {
   for (const width of [360, 768, 1280]) {
@@ -94,6 +96,13 @@ try {
         .evaluate((n) => getComputedStyle(n).animationName),
       "none",
     );
+    if (width >= 1024)
+      assert.equal(
+        await p
+          .locator('.rail-link[aria-label="Dashboard"] > span')
+          .evaluate((n) => getComputedStyle(n).opacity),
+        "1",
+      );
     await press("Tab");
     assert.equal(
       await p.evaluate(() => document.activeElement.className),
@@ -107,6 +116,20 @@ try {
         ),
       ),
     );
+    const bell = button("Notifications");
+    await bell.click();
+    const notificationPanel = p.getByRole("region", {
+      name: "Notifications",
+    });
+    await notificationPanel.waitFor();
+    await p
+      .getByText(
+        "Notification preview is unavailable in this component showcase.",
+      )
+      .waitFor();
+    await check("notification dropdown");
+    await press("Escape");
+    assert.ok(await bell.evaluate((el) => el === document.activeElement));
     if (width < 1024) {
       for (const name of ["Open public navigation", "Open staff navigation"]) {
         await button(name).focus();
@@ -263,6 +286,18 @@ try {
     await check("guest workspace");
     assert.equal(await p.locator(".rail").count(), 0);
     assert.equal(await p.locator("select").count(), 0);
+    await p.route("**/api/**", (route) =>
+      route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify({ success: true, data: [] }),
+      }),
+    );
+    await p.goto(base + "/?view=services", { waitUntil: "networkidle" });
+    await p.addScriptTag({ path: require.resolve("axe-core/axe.min.js") });
+    await p.getByRole("heading", { name: "Services", exact: true }).waitFor();
+    assert.equal(await p.locator(".page-heading").count(), 1);
+    await check("public services query view");
     await p.close();
     console.log(width, "px interactions passed");
   }

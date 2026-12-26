@@ -12,10 +12,10 @@ export default function CustomerProfile({ customer }: { customer: boolean }) {
   const create=!p.loading&&p.profile===undefined;
 
   return (
-    <>
+    <div className="screen-profile">
       <Read path="users/me">
         {({ user }, refresh) => (
-          <section className="card stack">
+          <section className="card stack profile-section">
             <h2 className="h3">{user.email}</h2>
             <Form
               fields={[
@@ -37,7 +37,7 @@ export default function CustomerProfile({ customer }: { customer: boolean }) {
       </Read>
       {customer &&
         (p.loading ? null : (
-          <section className="card stack">
+          <section className="card stack profile-section garage-profile">
             <h2 className="h3"><Word>Garage profile</Word></h2>
             <Form
               fields={["address?", "city?"]}
@@ -51,6 +51,6 @@ export default function CustomerProfile({ customer }: { customer: boolean }) {
             <Link to="garage">My garage</Link>
           </section>
         ))}
-    </>
+    </div>
   );
 }

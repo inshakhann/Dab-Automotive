@@ -21,13 +21,16 @@ function Assistant({ customer }: { customer: boolean }) {
     [booking, mode] = useState(false);
   const state = conversation?.state;
   return (
-    <section className="card stack">
+    <section className="card stack assistant-screen">
+      <header className="assistant-heading">
+        <span className="auth-emblem" aria-hidden="true">DAB</span>
       <p>
         Ask about packages{customer ? ", your booking or repair status" : ""}.
         Generative symptom guidance is unavailable.
       </p>
+      </header>
       {customer && (
-        <div className="actions">
+        <div className="actions assistant-actions">
           <Button
             variant="outline"
             onClick={() => {
@@ -42,17 +45,17 @@ function Assistant({ customer }: { customer: boolean }) {
         </div>
       )}
       {booking && (
-        <p>
+        <p className="assistant-booking-note">
           Enter your saved plate, exact package name, YYYY-MM-DD HH:mm in
           Pakistan time and “workshop drop-off” or “pickup from” with the
           address. Request pickup separately after booking.
         </p>
       )}
-      <div className="stack" aria-live="polite">
+      <div className="stack conversation-stream" aria-live="polite">
         {messages.map((m, i) => (
-          <div className="inset" key={i}>
-            <p className="text-muted">{m.question}</p>
-            <p dir="auto" className="whitespace-pre-line">
+          <div className="inset conversation-turn" key={i}>
+            <p className="conversation-question text-muted">{m.question}</p>
+            <p dir="auto" className="conversation-answer whitespace-pre-line">
               {m.answer}
             </p>
             {m.id && <Translation type="chat" id={m.id} />}
@@ -113,18 +116,21 @@ function Assistant({ customer }: { customer: boolean }) {
           <List
             path="agents/conversations"
             render={(c) => (
-              <details>
+              <details className="conversation-history-item">
                 <summary>
                   {c.agent_type} #{c.id}
                 </summary>
                 <List
                   path={"agents/conversations/" + c.id}
                   render={(m) => (
-                    <>
+                    <article
+                      className="conversation-message"
+                      data-sender={m.sender}
+                    >
                       <b>{m.sender === "USER" ? "You" : "DAB"}</b>
                       <p dir="auto">{m.content}</p>
                       <Translation type="chat" id={m.id} />
-                    </>
+                    </article>
                   )}
                 />
                 {c.agent_type === "BOOKING" && !c.state?.booking_id && (
@@ -201,9 +207,9 @@ function Reviews({ role }: { role: Role }) {
   const [insight, set] = useState(""),
     [hidden, toggle] = useState(false);
   return (
-    <>
+    <section className="screen-reviews">
       {customer ? (
-        <details className="card">
+        <details className="card review-entry">
           <summary><Word>Write a review</Word></summary>
           <p>
             Open a completed appointment or a delivered order and choose Review.
@@ -214,7 +220,7 @@ function Reviews({ role }: { role: Role }) {
           </div>
         </details>
       ) : (
-        <details className="card">
+        <details className="card review-insights">
           <summary><Word>Sentiment results</Word></summary>
           <Form
             fields={[
@@ -257,7 +263,7 @@ function Reviews({ role }: { role: Role }) {
           "booking_id:number?",
         ]}
         render={(r, refresh) => (
-          <>
+          <article className="review-record" data-flagged={Boolean(r.is_flagged)}>
             <h2 className="h3">
               {r.rating} / 5 · {r.author_name}
             </h2>
@@ -282,10 +288,10 @@ function Reviews({ role }: { role: Role }) {
                 refresh={refresh}
               />
             )}
-          </>
+          </article>
         )}
       />
-    </>
+    </section>
   );
 }
 export default function Community({
@@ -298,7 +304,8 @@ export default function Community({
   if (view === "assistant") return <Assistant customer={role === "customer"} />;
   if (view === "reviews") return <Reviews role={role} />;
   return (
-    <>
+    <section className="screen-reminders">
+      <div className="card reminder-composer">
       <Form
         fields={[
           "service_type",
@@ -312,10 +319,11 @@ export default function Community({
           location.reload();
         }}
       />
+      </div>
       <List
         path="agents/reminders"
         render={(r, refresh) => (
-          <>
+          <article className="reminder-record">
             <Facts data={r} />
             <Act
               path={"agents/reminders/" + r.id}
@@ -325,9 +333,9 @@ export default function Community({
               danger
               refresh={refresh}
             />
-          </>
+          </article>
         )}
       />
-    </>
+    </section>
   );
 }

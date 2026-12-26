@@ -14,14 +14,14 @@ export function Catalogue({ role }: { role: Role }) {
   const services = useData(owner ? "services?limit=100" : "");
   if (services.wait) return services.wait;
   return (
-    <>
+    <div className="screen-services">
       {["packages", "services", ...(owner ? ["bays"] : [])].map((path) => {
         const pack = path === "packages",
           bay = path === "bays";
         const edit = (r: Row = {}, refresh = () => location.reload()) => {
           const id = r.package_id || r.service_id;
           return (
-            <details className="inset">
+            <details className="inset catalogue-editor">
               <summary>
                 {id ? "Edit" : "Add"} {path.slice(0, -1)}
               </summary>
@@ -93,13 +93,13 @@ export function Catalogue({ role }: { role: Role }) {
           );
         };
         return (
-          <section className="stack" key={path}>
+          <section className="stack catalogue-section" key={path} data-catalogue={path}>
             <h2 className="h2 capitalize">{path}</h2>
             {owner && edit()}
             <List
               path={path}
               render={(r, refresh) => (
-                <>
+                <article className="catalogue-record" data-kind={path}>
                   <h3 className="h3">{r.name || r.bay_name}</h3>
                   {r.price != null && (
                     <strong className="text-accent h4">
@@ -128,14 +128,14 @@ export function Catalogue({ role }: { role: Role }) {
                       {role === "guest" ? "Sign in to book" : "Book package"}
                     </Link>
                   )}
-                </>
+                </article>
               )}
             />
           </section>
         );
       })}
       <WorkshopInfo />
-    </>
+    </div>
   );
 }
 export function Booking({ id, current }: { id?: number; current?: Row }) {
@@ -161,8 +161,26 @@ export function Booking({ id, current }: { id?: number; current?: Row }) {
   if (!current && !packages.packages.length)
     return <p><Word>No active packages are available.</Word></p>;
   return (
-    <section className="card stack">
-      <p><Word>Appointment times are shown in Pakistan time.</Word></p>
+    <section className="card stack booking-panel">
+      <header className="booking-intro">
+        <span className="eyebrow"><Word>Appointment</Word></span>
+        <p><Word>Appointment times are shown in Pakistan time.</Word></p>
+      </header>
+      <ol className="booking-flow" aria-label="Booking steps">
+        <li
+          data-complete={Boolean(current) || Boolean(selection)}
+          aria-current={!selection ? "step" : undefined}
+        >
+          <span>01</span><Word>Choose date and package</Word>
+        </li>
+        <li
+          data-complete={Boolean(selection)}
+          aria-current={selection ? "step" : undefined}
+        >
+          <span>02</span><Word>Choose an available time</Word>
+        </li>
+      </ol>
+      <div className="booking-criteria">
       <Form
         fields={[
           ...(current
@@ -192,8 +210,10 @@ export function Booking({ id, current }: { id?: number; current?: Row }) {
           set({ ...v, packageId: current?.package_id || v.packageId })
         }
       />
+      </div>
       {selection &&
-        (slots.wait ||
+        <div className="booking-results">
+        {slots.wait ||
           (!slots.list.length ? (
             <p><Word>No opening on this date. Choose another day.</Word></p>
           ) : (
@@ -225,7 +245,8 @@ export function Booking({ id, current }: { id?: number; current?: Row }) {
                 go("myBookings");
               }}
             />
-          )))}
+          ))}
+        </div>}
     </section>
   );
 }
@@ -235,16 +256,17 @@ export function Pickup({ bookingId,demo }: { bookingId: number;demo:boolean }) {
   const wrap=useRef<HTMLDivElement>(null);
   function invalidate(){version.current++;set(undefined)}
   return (
-    <details>
+    <details className="pickup-request">
       <summary><Word>Request pickup</Word></summary>
-      {demo?<p><Word>Map disabled in local demo. Enter coordinates below.</Word></p>:<PickupMap select={point=>{
+      {demo?<p className="pickup-demo-note"><Word>Map disabled in local demo. Enter coordinates below.</Word></p>:<div className="pickup-map-panel"><PickupMap select={point=>{
         for(const [name,value] of Object.entries(point)){
           const field=wrap.current?.querySelector<HTMLInputElement>('input[name="'+name+'"]');
           if(field)field.value=String(value);
         }
         invalidate();
         wrap.current?.querySelector<HTMLInputElement>('input[name="latitude"]')?.focus();
-      }}/>}
+      }}/>
+      </div>}
       <div ref={wrap}>
       <Form
         fields={[

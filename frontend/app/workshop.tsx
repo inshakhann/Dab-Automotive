@@ -92,7 +92,7 @@ function Job({ id, role }: { id: number; role: Role }) {
   return (
     <>
       <Link to={mechanic ? "assigned" : "jobs"}><Word>All job cards</Word></Link>
-      <section className="card stack">
+      <section className="card stack job-detail-card">
         <h2 className="h2">
           Job #{id} · {j.progress_stage || j.status}
         </h2>
@@ -100,7 +100,7 @@ function Job({ id, role }: { id: number; role: Role }) {
         <Progress job={j} />
         {j.status === "Completed" && <Corrections id={id} write={role==="owner"||mechanic} />}
         <Facts data={j} omit={["photos"]} />
-        <div className="records">
+        <div className="records job-photo-grid">
           {j.photos?.map((p: Row) => (
             <MediaCard
               key={p.id}
@@ -118,7 +118,7 @@ function Job({ id, role }: { id: number; role: Role }) {
       {["Pending", "Assigned"].includes(j.status) && owner && (
         <Read path={path + "/availability"}>
           {({ data }) => (
-            <section className="card stack">
+            <section className="card stack assignment-panel">
               <h2 className="h3"><Word>Assignment</Word></h2>
               <Form
                 fields={[
@@ -157,7 +157,7 @@ function Job({ id, role }: { id: number; role: Role }) {
         </Read>
       )}
       {active && (owner || mechanic) && (
-        <section className="card stack">
+        <section className="card stack job-workspace-panel">
           <details>
             <summary><Word>Edit job</Word></summary>
             <Form
@@ -256,17 +256,27 @@ export default function Workshop({
       return <Catalogue role={role} />;
     case "vehicles":
       return id ? (
-        <>
+        <section className="screen-vehicles vehicle-history-screen">
           <Link to="vehicles"><Word>All vehicles</Word></Link>
           <List
             path={"vehicles/" + id + "/history"}
-            render={(r) => <><Facts data={r} />{r.job_status==='Completed' && <Corrections id={r.job_card_id} write={role==='owner'} />}</>}
+            render={(r) => (
+              <article className="vehicle-history-record">
+                <Facts data={r} />
+                {r.job_status === "Completed" && (
+                  <Corrections
+                    id={r.job_card_id}
+                    write={role === "owner"}
+                  />
+                )}
+              </article>
+            )}
           />
-        </>
+        </section>
       ) : (
-        <>
+        <section className="screen-vehicles">
           {customer && (
-            <details className="card">
+            <details className="card vehicle-create-panel">
               <summary><Word>Add a vehicle</Word></summary>
               <Form
                 fields={carFields}
@@ -281,7 +291,7 @@ export default function Workshop({
           <List
             path="vehicles"
             render={(r, refresh) => (
-              <>
+              <article className="vehicle-record">
                 <h2 className="h3">
                   {r.make} {r.model} · {r.plate_no}
                 </h2>
@@ -311,20 +321,24 @@ export default function Workshop({
                     />
                   </details>
                 )}
-              </>
+              </article>
             )}
           />
           {customer && <Link to="book">Book service</Link>}
-        </>
+        </section>
       );
     case "book":
-      return <Booking id={id} />;
+      return (
+        <section className="screen-book">
+          <Booking id={id} />
+        </section>
+      );
     case "schedule":
     case "bookings":
     case "myBookings":
       return (
-        <>
-          <div className="actions">
+        <section className={"screen-bookings screen-" + view}>
+          <div className="actions booking-tools">
             {customer && <Link to="book">Book service</Link>}
             {!mechanic && <Link to="pickups">Pickups</Link>}
           </div>
@@ -342,7 +356,7 @@ export default function Workshop({
                   ["pending", "confirmed"].includes(r.status) &&
                   !r.job_card_created;
               return (
-                <>
+                <article className="booking-record" data-status={r.status}>
                   <h2 className="h3">
                     {r.booking_reference} · {when(r.start_time)}
                   </h2>
@@ -396,18 +410,19 @@ export default function Workshop({
                       />
                     </details>
                   )}
-                </>
+                </article>
               );
             }}
           />
-        </>
+        </section>
       );
     case "pickups":
       return (
+        <section className="screen-pickups">
         <List
           path="pickups"
           render={(r, refresh) => (
-            <>
+            <article className="pickup-record" data-status={r.status}>
               <Facts data={r} />
               {owner && (
                 <Form
@@ -422,9 +437,10 @@ export default function Workshop({
                   }}
                 />
               )}
-            </>
+            </article>
           )}
         />
+        </section>
       );
     case "assigned":
     case "jobs":
@@ -436,10 +452,11 @@ export default function Workshop({
     case "shift":
     case "attendance":
       return (
+        <section className={"screen-attendance screen-" + view}>
         <Read path="dashboard/mechanic" poll={20000}>
           {({ data }, refresh) => (
             <>
-              <div className="actions">
+              <div className="actions attendance-actions">
                 {["check-in", "check-out"].map((a) => (
                   <Act
                     key={a}
@@ -463,12 +480,13 @@ export default function Workshop({
             </>
           )}
         </Read>
+        </section>
       );
     case "invoices":
       return id ? (
         <Read path={"invoices/" + id}>
           {({ data }, refresh) => (
-            <section className="card stack">
+            <section className="card stack invoice-detail">
               <Link to="invoices"><Word>All invoices</Word></Link>
               <Facts data={data} />
               <a className="jump" href={"/api/invoices/" + id + "/pdf"}>
@@ -496,21 +514,23 @@ export default function Workshop({
           )}
         </Read>
       ) : (
+        <section className="screen-invoices">
         <List
           path="invoices"
           render={(r) => (
-            <>
+            <article className="invoice-record">
               <Facts data={r} />
               <Link to="invoices" id={r.id}>
                 Invoice #{r.id}
               </Link>
-            </>
+            </article>
           )}
         />
+        </section>
       );
     case "workforce":
       return (
-        <>
+        <section className="screen-workforce">
           {owner && (
             <Read path="users?status=active&limit=100">
               {(r) => (
@@ -542,7 +562,7 @@ export default function Workshop({
           <List
             path="workers"
             render={(r, refresh) => (
-              <>
+              <article className="worker-record">
                 <Facts data={r} />
                 <WorkerHistory worker={r.id} />
                 {owner && (
@@ -570,10 +590,10 @@ export default function Workshop({
                     />
                   </details>
                 )}
-              </>
+              </article>
             )}
           />
-        </>
+        </section>
       );
     default:
       return <Button onClick={() => go("home")}>Home</Button>;

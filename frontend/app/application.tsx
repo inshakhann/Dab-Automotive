@@ -1,7 +1,7 @@
 "use client";
 import {Word, LanguageButton,useTranslate} from "../lib/language";
 import { GarageOverview } from "./overview";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { PublicShell, StaffShell } from "../components/shells";
 import { Fade } from "../components/feedback";
 import {
@@ -26,6 +26,7 @@ import {
   Facts,
   Act,
 } from "./ui";
+import type { ApiRow } from "../lib/api";
 import { WorkshopInfo } from "./workshop-info";
 import { useAppDispatch, useAppSelector } from "../lib/hooks";
 import { login } from "../lib/features/auth/authSlice";
@@ -47,8 +48,13 @@ function Login({ hydrated }: { hydrated: boolean }) {
     reset = mode === "reset-password",
     forgot = mode === "forgot-password";
   return (
-    <section className="card stack access" data-login-ready={hydrated}>
-      <h2 className="h2">
+    <section
+      className="card stack access auth-screen"
+      data-login-ready={hydrated}
+    >
+      <header className="auth-heading">
+        <span className="auth-emblem" aria-hidden="true">DAB</span>
+        <h2 className="h2">
         {tr(signup
           ? "Create account"
           : reset
@@ -56,59 +62,66 @@ function Login({ hydrated }: { hydrated: boolean }) {
             : forgot
               ? "Recover access"
               : "Welcome back")}
-      </h2>
+        </h2>
+      </header>
       {notice && <p role="status">{notice}</p>}
       {auth.error && <p role="alert">{auth.error}</p>}
-      {signup && <p><Word>Staff accounts require approval before sign-in.</Word></p>}
-      <Form
-        key={mode}
-        initial={{ email }}
-        fields={[
-          "email:email",
-          ...(signup
-            ? [
-                "full_name",
-                "phone:tel",
-                choose(
-                  "role",
-                  ["customer", "mechanic", "store_manager"],
-                  "Account type",
-                ),
-              ]
-            : []),
-          ...(reset
-            ? ["otp", "new_password:password", "confirm_password:password"]
-            : forgot
-              ? []
-              : ["password:password"]),
-        ]}
-        quiet
-        submit={
-          signup
-            ? "Register"
-            : reset
-              ? "Reset password"
+      {signup && (
+        <p className="auth-note">
+          <Word>Staff accounts require approval before sign-in.</Word>
+        </p>
+      )}
+      <div className="auth-form">
+        <Form
+          key={mode}
+          initial={{ email }}
+          fields={[
+            "email:email",
+            ...(signup
+              ? [
+                  "full_name",
+                  "phone:tel",
+                  choose(
+                    "role",
+                    ["customer", "mechanic", "store_manager"],
+                    "Account type",
+                  ),
+                ]
+              : []),
+            ...(reset
+              ? ["otp", "new_password:password", "confirm_password:password"]
               : forgot
-                ? "Request code"
-                : "Sign in"
-        }
-        run={async (v) => {
-          if (reset && v.new_password !== v.confirm_password)
-            throw Error("Passwords must match.");
-          const r =
-            mode === "login"
-              ? await dispatch(login({ email: v.email, password: v.password })).unwrap()
-              : await api("auth/" + mode, "POST", v);
-          save(v.email);
-          if (mode === "login") {
-            location.replace("/");
-            return;
+                ? []
+                : ["password:password"]),
+          ]}
+          quiet
+          submit={
+            signup
+              ? "Register"
+              : reset
+                ? "Reset password"
+                : forgot
+                  ? "Request code"
+                  : "Sign in"
           }
-          say(r.message || "Request accepted.");
-          set(forgot ? "reset-password" : "login");
-        }}
-      />
-      <div className="actions">
+          run={async (v) => {
+            if (reset && v.new_password !== v.confirm_password)
+              throw Error("Passwords must match.");
+            const r =
+              mode === "login"
+                ? await dispatch(login({ email: v.email, password: v.password })).unwrap()
+                : await api("auth/" + mode, "POST", v);
+            save(v.email);
+            if (mode === "login") {
+              location.replace("/");
+              return;
+            }
+            say(r.message || "Request accepted.");
+            set(forgot ? "reset-password" : "login");
+          }}
+        />
+      </div>
+      <div className="actions auth-switcher" role="group" aria-label="Account options">
         {Object.entries({
           login: "Sign in",
           register: "Create account",
@@ -134,8 +147,8 @@ function Login({ hydrated }: { hydrated: boolean }) {
 }
 function Home({ role }: { role: Role }) {
   return (
-    <>
-      <section className="drive">
+    <div className="screen-home">
+      <section className="drive home-hero">
         <div className="stack">
           <div className="eyebrow text-accent">DAB / <Word>Workshop & parts</Word></div>
           <h1 className="hero-title">
@@ -154,7 +167,7 @@ function Home({ role }: { role: Role }) {
       </section>
       <Capacity />
       <WorkshopInfo />
-      <div className="records">
+      <div className="records home-feature-grid">
         {[
           ["services", "Workshop", "Compare packages and service prices."],
           ...(staff(role)
@@ -172,29 +185,37 @@ function Home({ role }: { role: Role }) {
                 ],
               ]),
         ].map(([to, name, copy]) => (
-          <article key={to} className="card stack">
+          <article
+            key={to}
+            className="card stack home-feature"
+            data-destination={to}
+          >
             <h2 className="h3"><Word>{name}</Word></h2>
             <p><Word>{copy}</Word></p>
             <Link to={to}><Word>{name}</Word></Link>
           </article>
         ))}
       </div>
-    </>
+    </div>
   );
 }
 function Garage() {
   const p = useData("customers/me");
   if (p.error?.status === 404)
     return (
-      <section className="card stack">
-        <h2 className="h3"><Word>Set up your garage</Word></h2>
-        <Link to="profile"><Word>Activate your garage profile first</Word></Link>
+      <section className="screen-garage">
+        <div className="card stack garage-onboarding">
+          <h2 className="h3"><Word>Set up your garage</Word></h2>
+          <Link to="profile"><Word>Activate your garage profile first</Word></Link>
+        </div>
       </section>
     );
   return (
     p.wait || (
-      <>
-        <div className="actions">
+      <section className="screen-garage">
+        <section className="card stack garage-shortcuts">
+          <h2 className="h3"><Word>My garage</Word></h2>
+          <div className="actions">
           {(
             [
               "book",
@@ -212,11 +233,14 @@ function Garage() {
               {item(k).name}
             </Link>
           ))}
+          </div>
+        </section>
+        <div className="garage-dashboard">
+          <Read path="dashboard/user" poll={30000}>
+            {(r) => <GarageOverview data={r.dashboard} />}
+          </Read>
         </div>
-        <Read path="dashboard/user" poll={30000}>
-          {(r) => <GarageOverview data={r.dashboard} />}
-        </Read>
-      </>
+      </section>
     )
   );
 }
@@ -248,7 +272,46 @@ export default function Application({
   const key = allowed ? view : role === "guest" ? "login" : start;
   const [problem, report] = useState("");
   const [hydrated, setHydrated] = useState(false);
+  const [notificationItems, setNotificationItems] = useState<ApiRow[]>([]);
+  const [notificationLoading, setNotificationLoading] = useState(false);
+  const [notificationError, setNotificationError] = useState("");
+  const [notificationCount, setNotificationCount] = useState(unread);
+  const notificationRequest = useRef(false);
   useEffect(() => setHydrated(true), []);
+  useEffect(() => setNotificationCount(unread), [unread]);
+  async function loadNotificationPreview() {
+    if (notificationRequest.current) return;
+    notificationRequest.current = true;
+    setNotificationLoading(true);
+    setNotificationError("");
+    try {
+      const result = await api("notifications?limit=5");
+      if (!Array.isArray(result.notifications))
+        throw Error("Notification response is invalid.");
+      setNotificationItems(
+        result.notifications.filter(
+          (entry): entry is ApiRow =>
+            typeof entry === "object" &&
+            entry !== null &&
+            !Array.isArray(entry),
+        ),
+      );
+      const count = result.unreadCount;
+      if (
+        typeof count === "number" &&
+        Number.isSafeInteger(count) &&
+        count >= 0
+      )
+        setNotificationCount(count);
+    } catch (error) {
+      setNotificationError(
+        error instanceof Error ? error.message : "Could not load notifications.",
+      );
+    } finally {
+      notificationRequest.current = false;
+      setNotificationLoading(false);
+    }
+  }
   useEffect(() => {
     if (role === "guest") return;
     const check = () =>
@@ -274,7 +337,12 @@ export default function Application({
     }
   }
   const content = (
-    <main id="main" className="app-main" data-app-ready={hydrated}>
+    <main
+      id="main"
+      className="app-main"
+      data-app-ready={hydrated}
+      data-view={key}
+    >
       <div style={{textAlign:"end"}}><LanguageButton /></div>
       <Fade>
         <div className="stack">
@@ -289,7 +357,7 @@ export default function Application({
             </p>
           )}
           {key !== "home" && (
-            <div>
+            <div className="page-heading">
               <div className="eyebrow text-accent">
                 DAB / {role.replace("_", " ")}
               </div>
@@ -305,28 +373,44 @@ export default function Application({
           ) : key === "login" ? (
             <Login hydrated={hydrated} />
           ) : key === "logout" ? (
-            <Form
-              submit="Sign out"
-              quiet
-              run={() => navigate(item("logout"))}
-            />
+            <section className="card stack signout-screen">
+              <span className="auth-emblem" aria-hidden="true">DAB</span>
+              <h2 className="h3"><Word>Sign out</Word></h2>
+              <Form
+                submit="Sign out"
+                quiet
+                run={() => navigate(item("logout"))}
+              />
+            </section>
           ) : key === "profile" ? (
             <Profile customer={role === "customer"} />
           ) : key === "garage" ? (
             <Garage />
           ) : key === "notifications" ? (
-            <>
+            <section className="screen-notifications">
+              <div className="notification-toolbar card">
+                <div className="notification-summary">
+                  <span className="eyebrow"><Word>Notifications</Word></span>
+                  <strong className="notification-total">
+                    {notificationCount ?? 0}
+                  </strong>
+                  <span className="text-muted"><Word>unread</Word></span>
+                </div>
               <Act
                 label="Mark all read"
                 method="PATCH"
                 path="notifications/read-all"
                 refresh={() => location.reload()}
               />
+              </div>
               <List
                 path="notifications"
                 poll={60000}
                 render={(r, reload) => (
-                  <>
+                  <div
+                    className="notification-record"
+                    data-unread={!r.is_read}
+                  >
                     <Facts data={r} />
                     {!r.is_read && (
                       <Act
@@ -344,10 +428,10 @@ export default function Application({
                       path={"notifications/" + r.id}
                       refresh={reload}
                     />
-                  </>
+                  </div>
                 )}
               />
-            </>
+            </section>
           ) : ["assistant", "reviews", "reminders"].includes(key) ? (
             <Community role={role} view={key} />
           ) : [
@@ -382,7 +466,11 @@ export default function Application({
     <StaffShell
       {...props}
       role={role}
-      unread={unread}
+      unread={notificationCount}
+      notificationItems={notificationItems}
+      notificationLoading={notificationLoading}
+      notificationError={notificationError}
+      onLoadNotifications={loadNotificationPreview}
       onSwitch={() => go("home")}
     />
   ) : (

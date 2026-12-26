@@ -41,7 +41,7 @@ function ProductEditor({
   const parts = useData(product ? "" : "inventory/parts?limit=100");
   return (
     parts.wait || (
-      <details className="inset">
+      <details className="inset product-editor">
         <summary>{product ? "Edit product" : "New product"}</summary>
         <Form
           fields={[
@@ -111,7 +111,7 @@ function Shop({ role, id }: { role: Role; id?: number }) {
     return (
       <Read path={"store/products/" + id}>
         {({ data: p }, refresh) => (
-          <article className="card stack">
+          <article className="card stack product-detail screen-product-detail">
             <Link to="store"><Word>All products</Word></Link>
             <Product p={p} />
             {role !== "guest" && <Translation type="product" id={p.id} />}
@@ -168,10 +168,10 @@ function Shop({ role, id }: { role: Role; id?: number }) {
     />
   );
   return (
-    <>
+    <section className="screen-store">
       {manager && (
         <>
-          <details className="card">
+          <details className="card category-manager">
             <summary><Word>Manage categories</Word></summary>
             {cat()}
             {cats.list.map((c) => (
@@ -207,15 +207,15 @@ function Shop({ role, id }: { role: Role; id?: number }) {
           "max_price:number?",
         ]}
         render={(p) => (
-          <>
+          <article className="product-record">
             <Product p={p} />
             <Link to="store" id={p.id}>
               Details & fit
             </Link>
-          </>
+          </article>
         )}
       />
-    </>
+    </section>
   );
 }
 function Product({ p }: { p: Row }) {
@@ -248,17 +248,17 @@ function Cart() {
         const items = rows(r);
         if (!items.length)
           return (
-            <>
+            <section className="screen-cart">
               <p><Word>Your cart is empty.</Word></p>
               <Link to="store"><Word>Browse parts</Word></Link>
-            </>
+            </section>
           );
         return (
-          <>
+          <section className="screen-cart">
             {items.map((p) => {
               const path = "store/cart/items/" + p.product_id;
               return (
-                <article className="card stack" key={p.product_id}>
+                <article className="card stack cart-line" key={p.product_id}>
                   <h2 className="h3">
                     {p.name} · {money(p.total)}
                   </h2>
@@ -291,11 +291,14 @@ function Cart() {
                 </article>
               );
             })}
-            <h2 className="h2">Total {money(items[0].cart_total)}</h2>
-            <p>
-              Online payment is unavailable. Bank transfers require staff
-              verification.
-            </p>
+            <section className="card stack checkout-summary">
+              <h2 className="h2">Total {money(items[0].cart_total)}</h2>
+              <p>
+                Online payment is unavailable. Bank transfers require staff
+                verification.
+              </p>
+            </section>
+            <div className="checkout-form">
             <Form
               fields={[
                 "delivery_address",
@@ -316,7 +319,8 @@ function Cart() {
                 go("myOrders", r.data.id);
               }}
             />
-          </>
+            </div>
+          </section>
         );
       }}
     </Read>
@@ -335,10 +339,11 @@ function Orders({
 }) {
   if (!id)
     return (
+      <section className="screen-orders order-list">
       <List
         path="store/orders"
         render={(r) => (
-          <>
+          <article className="order-record" data-status={r.status}>
             <h2 className="h3">{r.order_number}</h2>
             <strong>
               {money(r.total_amount)} · {r.status}
@@ -347,9 +352,10 @@ function Orders({
             <Link to={view} id={r.id}>
               Open order
             </Link>
-          </>
+          </article>
         )}
       />
+      </section>
     );
   const path = "store/orders/" + id;
   return (
@@ -364,7 +370,10 @@ function Orders({
           paid = o.payment_status === "Paid";
         const kind = paid ? "Refund" : "Payment";
         return (
-          <section className="card stack">
+          <section
+            className={"card stack order-detail screen-order-detail screen-" + view}
+            data-status={o.status}
+          >
             <Link to={view}><Word>All orders</Word></Link>
             <h2 className="h2">{o.order_number}</h2>
             <Facts data={o} />
@@ -440,9 +449,11 @@ export default function Store({
   switch (view) {
     case "stock":
       return (
-        <Read path="dashboard/inventory" poll={30000}>
-          {(r) => <StockOverview data={r.data} />}
-        </Read>
+        <section className="screen-stock">
+          <Read path="dashboard/inventory" poll={30000}>
+            {(r) => <StockOverview data={r.data} />}
+          </Read>
+        </section>
       );
     case "store":
       return <Shop role={role} id={id} />;
@@ -460,14 +471,16 @@ export default function Store({
       );
     case "transactions":
       return (
+        <section className="screen-transactions">
         <List
           path="inventory/transactions"
-          render={(r) => <Facts data={r} />}
+          render={(r) => <article className="movement-record"><Facts data={r} /></article>}
         />
+        </section>
       );
     case "requests":
       return (
-        <>
+        <section className="screen-requests">
           {mechanic && (
             <Read path="jobs/assigned?limit=100">
               {(jobs) => (
@@ -503,7 +516,7 @@ export default function Store({
           <List
             path="inventory/requisitions"
             render={(r, refresh) => (
-              <>
+              <article className="requisition-record" data-status={r.status}>
                 <Facts data={r} />
                 {mechanic && r.status === "Pending" && (
                   <Act
@@ -536,14 +549,14 @@ export default function Store({
                     }}
                   />
                 )}
-              </>
+              </article>
             )}
           />
-        </>
+        </section>
       );
     default:
       return (
-        <>
+        <section className="screen-inventory">
           {!mechanic && <Link to="transactions">Stock movements</Link>}
           {manager && (
             <details className="card">
@@ -573,7 +586,7 @@ export default function Store({
             render={(r, refresh) => {
               const path = "inventory/parts/" + r.id;
               return (
-                <>
+                <article className="part-record" data-low-stock={Boolean(r.low_stock)}>
                   <h2 className="h3">{r.name}</h2>
                   <Facts data={r} omit={["name"]} />
                   {manager && (
@@ -646,11 +659,11 @@ export default function Store({
                       </details>
                     </>
                   )}
-                </>
+                </article>
               );
             }}
           />
-        </>
+        </section>
       );
   }
 }

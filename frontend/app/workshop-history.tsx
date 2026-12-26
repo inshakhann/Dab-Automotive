@@ -7,7 +7,7 @@ export function Capacity() {
   return (
     <Read path="workshop/capacity" poll={30000}>
       {({ data }) => (
-        <section className="card capacity">
+        <section className="card capacity capacity-live">
           <div>
             <h2 className="h4"><Word>Workshop bookings right now</Word></h2>
             <p>
@@ -58,7 +58,11 @@ export function Progress({ job }: { job: Row }) {
   const current = waiting ? 1 : stages.indexOf(job.progress_stage);
   if (current < 0) return <p>Current stage · {job.status}</p>;
   return (
-    <section aria-label="Repair progress" aria-live="polite">
+    <section
+      className="progress-panel"
+      aria-label="Repair progress"
+      aria-live="polite"
+    >
       <ol className="repair-track">
         {stages.map((s, i) => (
           <li
@@ -87,7 +91,7 @@ export function Archive({
     <List
       path={"workshop/archive" + (worker ? "?worker_id=" + worker : "")}
       render={(r) => (
-        <>
+        <article className="archive-record">
           <h3 className="h4">
             {r.plate_no} · {r.status}
           </h3>
@@ -95,7 +99,7 @@ export function Archive({
           <Link to={mechanic ? "assigned" : "jobs"} id={r.id}>
             Open job #{r.id}
           </Link>
-        </>
+        </article>
       )}
     />
   );
@@ -105,7 +109,7 @@ export function Attendance({ worker }: { worker?: number }) {
     <List
       path={"workshop/attendance" + (worker ? "?worker_id=" + worker : "")}
       render={(r) => (
-        <>
+        <article className="attendance-record">
           <h3 className="h4">{r.shift_date}</h3>
           <p>
             {r.arrival} – {r.departure || "Still checked in"} · Pakistan time
@@ -113,7 +117,7 @@ export function Attendance({ worker }: { worker?: number }) {
           <strong className={r.is_late ? "text-warning" : "text-success"}>
             {r.is_late ? "Late arrival" : "On time"}
           </strong>
-        </>
+        </article>
       )}
     />
   );
@@ -121,8 +125,8 @@ export function Attendance({ worker }: { worker?: number }) {
 export function WorkerHistory({ worker }: { worker: number }) {
   const [view, set] = useState("");
   return (
-    <>
-      <div className="actions">
+    <section className="worker-history">
+      <div className="actions history-tabs" role="group" aria-label="Worker history">
         {["Shifts", "Closed jobs"].map((label) => (
           <Button
             key={label}
@@ -139,27 +143,29 @@ export function WorkerHistory({ worker }: { worker: number }) {
       ) : view === "Closed jobs" ? (
         <Archive worker={worker} />
       ) : null}
-    </>
+    </section>
   );
 }
 export function JobIndex({ mechanic }: { mechanic: boolean }) {
   const [archive, set] = useState(false);
   return (
-    <>
-      <Button
-        variant="outline"
-        aria-pressed={archive}
-        onClick={() => set(!archive)}
-      >
-        {archive ? "Show all jobs" : "Closed job archive"}
-      </Button>
+    <section className="job-index">
+      <div className="job-index-tools">
+        <Button
+          variant="outline"
+          aria-pressed={archive}
+          onClick={() => set(!archive)}
+        >
+          {archive ? "Show all jobs" : "Closed job archive"}
+        </Button>
+      </div>
       {archive ? (
         <Archive mechanic={mechanic} />
       ) : (
         <List
           path={mechanic ? "jobs/assigned" : "jobs"}
           render={(r) => (
-            <>
+            <article className="job-summary">
               <h2 className="h3">
                 {r.plate_no} · {r.status}
               </h2>
@@ -167,10 +173,10 @@ export function JobIndex({ mechanic }: { mechanic: boolean }) {
               <Link to={mechanic ? "assigned" : "jobs"} id={r.id}>
                 Open job #{r.id}
               </Link>
-            </>
+            </article>
           )}
         />
       )}
-    </>
+    </section>
   );
 }

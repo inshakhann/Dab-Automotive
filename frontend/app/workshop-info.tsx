@@ -5,12 +5,14 @@ export function WorkshopInfo() {
   return (
     <Read path="workshop/details">
       {({ data: w }) => (
-        <section className="card stack">
+        <section className="card stack support-card">
           <h2 className="h3"><Word>Workshop & support</Word></h2>
-          <p>{w.address}</p>
-          <strong>{w.hours}</strong>
+          <div className="support-details">
+            <p>{w.address}</p>
+            <strong>{w.hours}</strong>
+          </div>
           {w.rate != null && <p>Pickup · PKR {w.rate} per km</p>}
-          <div className="actions">
+          <div className="actions support-actions">
             <a
               className="jump"
               href={w.map}
