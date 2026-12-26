@@ -91,6 +91,7 @@ export function Dialog({
   const ref = useRef<HTMLDialogElement>(null);
   const id = useId();
   const reduced = useHydratedReducedMotion();
+  const [closing, setClosing] = useState(false);
   useLayoutEffect(() => {
     const el = ref.current!;
     const previous = document.activeElement;
@@ -102,6 +103,9 @@ export function Dialog({
         previous.focus({ preventScroll: true });
     };
   }, []);
+  function close() {
+    if (!closing) setClosing(true);
+  }
   function trap(event: React.KeyboardEvent<HTMLDialogElement>) {
     if (event.key !== "Tab") return;
     const controls = Array.from(
@@ -127,23 +131,30 @@ export function Dialog({
       aria-labelledby={id}
       onCancel={(e) => {
         e.preventDefault();
-        onClose();
+        close();
       }}
       onClick={(e) => {
-        if (e.target === ref.current) onClose();
+        if (e.target === ref.current) close();
       }}
     >
       <motion.div
         className="dialog-inner"
-        initial={reduced ? false : { opacity: 0, y: 8 }}
-        animate={{ opacity: 1, y: 0 }}
+        initial={reduced ? false : { opacity: 0, y: 8, scale: 0.98 }}
+        animate={
+          closing
+            ? { opacity: 0, y: 6, scale: 0.985 }
+            : { opacity: 1, y: 0, scale: 1 }
+        }
         transition={reduced ? { duration: 0 } : timing}
+        onAnimationComplete={() => {
+          if (closing) onClose();
+        }}
       >
         <div className="flex items-center justify-between gap-4 mb-4">
           <h2 className="h4" id={id}>
             {title}
           </h2>
-          <Button variant="icon" aria-label="Close dialog" onClick={onClose}>
+          <Button variant="icon" aria-label="Close dialog" onClick={close}>
             <X size={20} />
           </Button>
         </div>

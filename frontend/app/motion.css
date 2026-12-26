@@ -3,6 +3,9 @@
   .staff-header {
     background: var(--glass);
     backdrop-filter: blur(16px);
+    position: sticky;
+    top: 8px;
+    z-index: 8;
   }
   .public-row nav button {
     min-width: 44px;
@@ -41,8 +44,69 @@
       box-shadow 0.18s ease,
       translate 0.18s ease;
   }
+  .app-main .inset {
+    background:
+      radial-gradient(
+        ellipse at top right,
+        color-mix(in srgb, var(--color-accent) 5%, transparent),
+        transparent 58%
+      ),
+      var(--color-raised);
+    border-color: color-mix(
+      in srgb,
+      var(--color-divider) 72%,
+      var(--color-control)
+    );
+  }
   .card:focus-within {
     border-color: var(--color-control);
+  }
+  .app-main .records > .card:focus-within {
+    border-color: color-mix(
+      in srgb,
+      var(--color-accent) 42%,
+      var(--color-divider)
+    );
+    box-shadow: var(--yellow-glow);
+  }
+  .app-main :is(input:not([type="checkbox"]), select):hover:not(:disabled) {
+    border-color: var(--color-muted);
+  }
+  .app-main :is(input:not([type="checkbox"]), select):focus-visible {
+    border-color: var(--color-accent);
+    box-shadow: 0 0 0 3px
+      color-mix(in srgb, var(--color-accent) 16%, transparent);
+  }
+  .app-main :is(input, select):disabled {
+    color: var(--color-muted);
+    background: var(--color-raised);
+    cursor: not-allowed;
+  }
+  .app-main details > summary {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    width: 100%;
+    min-height: 44px;
+    list-style: none;
+  }
+  .app-main details > summary::-webkit-details-marker {
+    display: none;
+  }
+  .app-main details > summary::after {
+    content: "";
+    flex: none;
+    width: 8px;
+    height: 8px;
+    margin-inline-start: auto;
+    border-inline-end: 2px solid currentColor;
+    border-block-end: 2px solid currentColor;
+    transform: rotate(45deg);
+    transition: transform 0.18s ease;
+  }
+  .app-main details[open] > summary::after {
+    transform: rotate(225deg);
   }
   .app-main .table-frame {
     min-width: 0;
@@ -189,6 +253,16 @@
     flex-direction: column;
     justify-content: space-between;
     gap: 24px;
+    padding: 20px;
+    border: 1px solid var(--color-divider);
+    border-radius: 16px;
+    background:
+      radial-gradient(
+        ellipse at top right,
+        color-mix(in srgb, var(--color-accent) 7%, transparent),
+        transparent 56%
+      ),
+      var(--color-raised);
   }
   .record-detail .record-identity {
     font: 700 24px/32px var(--jakarta);
@@ -211,6 +285,21 @@
   }
   .slide {
     isolation: isolate;
+  }
+  .status {
+    width: fit-content;
+    min-height: 32px;
+    padding: 5px 10px;
+    border: 1px solid var(--color-divider);
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--color-raised) 72%, transparent);
+  }
+  .status[data-live="true"] {
+    border-color: color-mix(
+      in srgb,
+      var(--color-success) 34%,
+      var(--color-divider)
+    );
   }
   .slide .thumb {
     z-index: 1;
@@ -324,6 +413,18 @@
     }
   }
   @media (hover: hover) and (prefers-reduced-motion: no-preference) {
+    .app-main .records > .card:hover,
+    .app-main .metrics .metric:hover {
+      translate: 0 -3px;
+      border-color: color-mix(
+        in srgb,
+        var(--color-accent) 38%,
+        var(--color-divider)
+      );
+      box-shadow:
+        0 18px 40px color-mix(in srgb, var(--color-canvas) 58%, transparent),
+        0 0 24px color-mix(in srgb, var(--color-accent) 8%, transparent);
+    }
     :is(a.card, .action, .chip, .pill):not(:disabled):hover {
       translate: 0 -2px;
     }

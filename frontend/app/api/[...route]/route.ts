@@ -83,13 +83,15 @@ async function handler(
         },
       });
     }
-    if (!format.includes("application/json"))
-      return fail("Unexpected API response.", 502);
+    if (!format.includes("application/json")) {
+      const response = fail("Unexpected API response.", 502);
+      return path === "auth/logout" ? clear(response) : response;
+    }
     const data = await r.json();
     const access = data.access_token;
     delete data.access_token;
     const result = NextResponse.json(data, { headers, status: r.status });
-    if (path === "auth/logout" && r.ok) return clear(result);
+    if (path === "auth/logout") return clear(result);
     if (path === "auth/login" && r.ok) {
       if (!access) return fail("Missing session.", 502);
       result.cookies.set(
@@ -117,7 +119,8 @@ async function handler(
       failure,
       causeCode || "no-network-code",
     );
-    return fail("Cannot reach the workshop server. Please retry.", 502);
+    const response = fail("Cannot reach the workshop server. Please retry.", 502);
+    return path === "auth/logout" ? clear(response) : response;
   }
 }
 export {

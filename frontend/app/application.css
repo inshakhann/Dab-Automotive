@@ -147,7 +147,11 @@
   background:
     linear-gradient(90deg, var(--color-panel) 8%, transparent 64%),
     url("/coupe.svg") right center/60% auto no-repeat,
-    radial-gradient(ellipse at 70% 60%, #3b3725, var(--color-panel) 65%);
+    radial-gradient(
+      ellipse at 70% 60%,
+      color-mix(in srgb, var(--color-accent) 12%, var(--color-panel)),
+      var(--color-panel) 65%
+    );
   display: flex;
   align-items: center;
   min-height: clamp(380px, 37vw, 570px);
