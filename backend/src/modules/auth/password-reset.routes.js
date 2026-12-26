@@ -21,6 +21,7 @@ function createLimiter(limit, message) {
     limit,
     standardHeaders: "draft-7",
     legacyHeaders: false,
+    validate: { xForwardedForHeader: false },
     message: {
       success: false,
       message,
