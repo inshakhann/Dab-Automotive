@@ -22,7 +22,7 @@ jobs:
           POSTGRES_USER: postgres
           POSTGRES_PASSWORD: postgres
         ports:
-          - 5432:5432
+          - 55432:5432
         options: >-
           --health-cmd="pg_isready -U postgres -d dab_automotive_test"
           --health-interval=10s
@@ -32,12 +32,12 @@ jobs:
       NODE_ENV: test
       PGSSLMODE: disable
       PGHOST: 127.0.0.1
-      PGPORT: "5432"
+      PGPORT: "55432"
       PGDATABASE: dab_automotive_test
       PGUSER: postgres
       PGPASSWORD: postgres
-      TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/dab_automotive_test
-      DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/dab_automotive_test
+      TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:55432/dab_automotive_test
+      DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:55432/dab_automotive_test
       JWT_SECRET: ci-only-jwt-secret-that-is-at-least-32-bytes
       OTP_SECRET: ci-only-otp-secret-that-is-at-least-32-bytes
       SETTINGS_ENCRYPTION_KEY: "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
