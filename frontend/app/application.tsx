@@ -257,7 +257,7 @@ export default function Application({
           if (r.user.role !== role) location.replace("/");
         })
         .catch(() => report("Session check failed. Please sign in again."));
-    const t = setInterval(check, 60000);
+    const t = setInterval(check, 300000);
     window.addEventListener("pageshow", check);
     return () => {
       clearInterval(t);
@@ -324,7 +324,7 @@ export default function Application({
               />
               <List
                 path="notifications"
-                poll={15000}
+                poll={60000}
                 render={(r, reload) => (
                   <>
                     <Facts data={r} />

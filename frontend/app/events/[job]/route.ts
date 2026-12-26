@@ -26,6 +26,7 @@ export async function GET(
         if (!closed) c.enqueue(new TextEncoder().encode(data + "\n\n"));
       };
       write(": opening");
+      write("retry: 30000");
       let ready = false;
       const timer = setInterval(() => {
         if (!ready) stop();
