@@ -56,9 +56,10 @@ async function handler(
       h.set("Authorization", "Bearer " + token);
     const type = req.headers.get("content-type");
     if (type) h.set("Content-Type", type);
+    const base = backend().replace(/\/api\/?$/, "").replace(/\/$/, "");
     const target = upload
-      ? new URL("/" + path, backend()).href
-      : backend() + "/" + path;
+      ? new URL("/" + path, base).href
+      : `${base}/api/${path}`;
     const r = await fetch(target + req.nextUrl.search, {
       method: req.method,
       cache: "no-store",
