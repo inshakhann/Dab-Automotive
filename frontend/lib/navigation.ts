@@ -19,7 +19,7 @@ export function validRole(role: unknown): role is Role {
 const entries = {
   logout: ["Sign out", "logout"],
   reminders: ["Reminders", "agents/reminders"],
-  assistant: ["Assistant", "agents/general/message"],
+  assistant: ["Ask DAB", "agents/general/message"],
   pickups: ["Pickups", "pickups"],
   transactions: ["Stock movements", "inventory/transactions"],
   home: ["Home", ""],

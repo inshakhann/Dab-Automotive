@@ -10,6 +10,7 @@ import {
   staff,
   publicItems,
   accountItems,
+  roles,
   type Role,
   type Destination,
   type Item,
@@ -27,7 +28,7 @@ import {
   Act,
 } from "./ui";
 import type { ApiRow } from "../lib/api";
-import { WorkshopInfo } from "./workshop-info";
+import { SiteFooter, WorkshopInfo } from "./workshop-info";
 import { useAppDispatch, useAppSelector } from "../lib/hooks";
 import { login } from "../lib/features/auth/authSlice";
 import { Capacity } from "./workshop-history";
@@ -65,7 +66,7 @@ function Login({ hydrated }: { hydrated: boolean }) {
         </h2>
       </header>
       {notice && <p role="status">{notice}</p>}
-      {auth.error && <p role="alert">{auth.error}</p>}
+      {auth.error && <p role="alert">{tr(auth.error)}</p>}
       {signup && (
         <p className="auth-note">
           <Word>Staff accounts require approval before sign-in.</Word>
@@ -89,10 +90,24 @@ function Login({ hydrated }: { hydrated: boolean }) {
                 ]
               : []),
             ...(reset
-              ? ["otp", "new_password:password", "confirm_password:password"]
+              ? [
+                  { name: "otp", label: "OTP" },
+                  {
+                    name: "new_password",
+                    type: "password",
+                    hint: "Use at least 8 characters.",
+                  },
+                  "confirm_password:password",
+                ]
               : forgot
                 ? []
-                : ["password:password"]),
+                : [
+                    {
+                      name: "password",
+                      type: "password",
+                      hint: signup ? "Use at least 8 characters." : undefined,
+                    },
+                  ]),
           ]}
           quiet
           submit={
@@ -348,23 +363,25 @@ export default function Application({
         <div className="stack">
           {(problem || error || !allowed) && (
             <p role="alert">
-              {problem ||
+              <Word>{problem ||
                 (error
                   ? "Session unavailable. Check your connection or sign in again."
                   : role === "guest"
                     ? "Please sign in to continue."
-                    : "This area is unavailable for your account.")}
+                    : "This area is unavailable for your account.")}</Word>
             </p>
           )}
           {key !== "home" && (
             <div className="page-heading">
               <div className="eyebrow text-accent">
-                DAB / {role.replace("_", " ")}
+                DAB / <Word>{role === "guest" ? "Workshop & parts" : roles[role]}</Word>
               </div>
               <h1 className="h1">
                 <Word>{key === "jobs" && role === "customer"
                   ? "Repair tracking"
-                  : item(key).name}</Word>
+                  : key === "login"
+                    ? "Your account"
+                    : item(key).name}</Word>
               </h1>
             </div>
           )}
@@ -474,6 +491,9 @@ export default function Application({
       onSwitch={() => go("home")}
     />
   ) : (
-    <PublicShell {...props} role={role} onSwitch={() => go(start)} />
+    <PublicShell {...props} role={role} onSwitch={() => go(start)}>
+      {content}
+      <SiteFooter />
+    </PublicShell>
   );
 }

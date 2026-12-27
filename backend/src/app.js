@@ -176,7 +176,8 @@ app.use((error, req, res, next) => {
       ? candidate
       : 500;
   if (status >= 500) console.error("Request failed:", error.code || error.name);
-  let message = status >= 500 ? "Internal server error" : error.message;
+  // Unexpected failures stay generic. Deliberate httpError messages explain what is unavailable.
+  let message = status >= 500 && error.expose !== true ? "Internal server error" : error.message;
   if (error.type === "entity.parse.failed")
     message =
       "Invalid JSON. Use double-quoted field names and valid JSON values.";

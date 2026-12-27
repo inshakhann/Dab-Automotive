@@ -131,9 +131,9 @@ export function useData(path: string, poll = 0) {
   const refresh = () => bump((n) => n + 1);
   const wait = current?.error ? (
     <div role="alert">
-      {current.error.message}{" "}
+      <Word>{current.error.message}</Word>{" "}
       <Button variant="outline" onClick={refresh}>
-        Retry
+        <Word>Retry</Word>
       </Button>
     </div>
   ) : !current?.data && path ? (
@@ -260,6 +260,7 @@ export type Field =
       options?: Choice[];
       multiple?: boolean;
       optional?: boolean;
+      hint?: string;
       min?: number | string;
       max?: number;
       step?: number;
@@ -439,6 +440,7 @@ export function Form({
                 }
               />
             )}
+            {f.hint && <small className="field-hint">{tr(f.hint)}</small>}
           </label>
         );
       })}
@@ -450,7 +452,7 @@ export function Form({
       >
         {tr(submit)}
       </Button>
-      {err && <p role="alert">{err}</p>}
+      {err && <p role="alert">{tr(err)}</p>}
       {ok && <p role="status">{tr(ok)}</p>}
       {pending && (
         <Dialog title={tr(submit)} onClose={() => ask(undefined)}>
@@ -569,7 +571,7 @@ export function List({
           >
             <Word>Previous</Word>
           </Button>
-          Page {page}
+          <span><Word>Page</Word> {page}</span>
           <Button
             variant="outline"
             disabled={

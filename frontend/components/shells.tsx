@@ -152,7 +152,7 @@ export function PublicShell({
           </button>
           {role === "guest" && (
             <Button className="sign-in" onClick={() => choose(item("login"))}>
-              Sign in
+              <Word>Sign in</Word>
               <ArrowUpRight size={18} />
             </Button>
           )}

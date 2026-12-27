@@ -28,7 +28,7 @@ Example body:
 | workshop.name | Non-empty text, up to 100 characters | Dab Automotive |
 | workshop.timezone | Valid IANA time-zone name | Asia/Karachi |
 | agents.booking.enabled | JSON boolean | false |
-| agents.general.enabled | JSON boolean | false |
+| agents.general.enabled | JSON boolean | true |
 | agents.reminder.enabled | JSON boolean | false |
 | agents.booking.prompt | Text, up to 4000 characters | empty |
 | agents.general.prompt | Text, up to 4000 characters | empty |

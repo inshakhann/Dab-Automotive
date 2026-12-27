@@ -94,7 +94,7 @@ export function Catalogue({ role }: { role: Role }) {
         };
         return (
           <section className="stack catalogue-section" key={path} data-catalogue={path}>
-            <h2 className="h2 capitalize">{path}</h2>
+            <h2 className="h2 capitalize"><Word>{path.replace(/^./, (c) => c.toUpperCase())}</Word></h2>
             {owner && edit()}
             <List
               path={path}

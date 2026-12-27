@@ -1035,3 +1035,13 @@
     transform: none !important;
   }
 }
+
+.not-found {
+  display: grid;
+  gap: 16px;
+  min-height: 100vh;
+  padding: 24px;
+  place-content: center;
+  justify-items: center;
+  text-align: center;
+}
