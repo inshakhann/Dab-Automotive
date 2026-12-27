@@ -62,9 +62,8 @@ if (sslEnabled) {
                 throw new Error("PGSSLROOTCERT could not be read. Configure a valid certificate file.");
             }
         }
-
-        ssl = {
-            rejectUnauthorized: true,
+ssl = {
+            rejectUnauthorized: Boolean(ca),
             ...(ca ? { ca } : {}),
         };
     }
