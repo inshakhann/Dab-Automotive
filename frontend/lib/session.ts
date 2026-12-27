@@ -25,9 +25,10 @@ export async function readSession(): Promise<{
       !["localhost", "127.0.0.1", "[::1]"].includes(base.hostname)
     )
       throw Error();
-    const read = async (path: string) => {
-      const response = await fetch(base.href.replace(/\/+$/, "") + "/" + path, {
-        headers: { Authorization: "Bearer " + token },
+   const apiBase = base.href.replace(/\/+$/, "");
+const targetBase = apiBase.endsWith("/api") ? apiBase : apiBase + "/api";
+const read = async (path: string) => {
+  const response = await fetch(`${targetBase}/${path}`, {   headers: { Authorization: "Bearer " + token },
         redirect: "error",
         cache: "no-store",
         signal: AbortSignal.timeout(4000),
