@@ -1,17 +1,44 @@
-import {Word} from "../lib/language";
+import {Word,useTranslate} from "../lib/language";
 import { useState } from "react";
-import { Read, Form, api } from "./ui";
+import { Read, Form, Link, api, useData } from "./ui";
+export function SiteFooter() {
+  const { data } = useData("workshop/details");
+  const w = data.data;
+  return (
+    <footer className="site-footer">
+      <div>
+        <strong>DAB Automotive</strong>
+        {w && (
+          <p>
+            <bdi>{w.address}</bdi>
+            <br />
+            <bdi><Word>{w.hours}</Word></bdi>
+          </p>
+        )}
+      </div>
+      <div className="actions">
+        <Link to="services">Services</Link>
+        <Link to="store">Parts store</Link>
+        <Link to="assistant">Ask DAB</Link>
+        {w?.phone && (
+          <a className="jump" href={"tel:" + w.phone}><bdi>{w.phone}</bdi></a>
+        )}
+      </div>
+    </footer>
+  );
+}
 export function WorkshopInfo() {
+  const tr = useTranslate();
   return (
     <Read path="workshop/details">
       {({ data: w }) => (
         <section className="card stack support-card">
           <h2 className="h3"><Word>Workshop & support</Word></h2>
           <div className="support-details">
-            <p>{w.address}</p>
-            <strong>{w.hours}</strong>
+            <p><bdi>{w.address}</bdi></p>
+            <strong><bdi><Word>{w.hours}</Word></bdi></strong>
           </div>
-          {w.rate != null && <p>Pickup · PKR {w.rate} per km</p>}
+          {w.rate != null && <p>{tr("Pickup: PKR {rate} per km").replace("{rate}", w.rate)}</p>}
           <div className="actions support-actions">
             <a
               className="jump"
@@ -19,11 +46,11 @@ export function WorkshopInfo() {
               target="_blank"
               rel="noopener noreferrer"
             >
-              Open Google Maps ↗
+              <Word>Open Google Maps ↗</Word>
             </a>
             {w.phone && (
               <a className="jump" href={"tel:" + w.phone}>
-                Workshop emergency contact · {w.phone}
+                <Word>Workshop emergency contact</Word> · <bdi>{w.phone}</bdi>
               </a>
             )}
           </div>

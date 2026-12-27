@@ -236,7 +236,7 @@ function Product({ p }: { p: Row }) {
       <h2 className="h3">{p.name}</h2>
       <strong className="h4 text-accent">{money(p.price)}</strong>
       <p>{p.description}</p>
-      <p>{p.available_stock} available</p>
+      <p><bdi>{p.available_stock}</bdi> <Word>available</Word></p>
     </>
   );
 }

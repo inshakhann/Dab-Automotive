@@ -1,6 +1,21 @@
 import { readSession } from "../lib/session";
 import Application from "./application";
+import { item, type Destination } from "../lib/navigation";
 import "./application.css";
+export async function generateMetadata({
+  searchParams,
+}: {
+  searchParams: Promise<{ view?: string }>;
+}) {
+  const { view } = await searchParams;
+  let name = "";
+  try {
+    if (view && view !== "home") name = item(view as Destination).name;
+  } catch {
+    // Unknown views keep the site title.
+  }
+  return name ? { title: name + " · DAB Automotive" } : {};
+}
 export default async function Page({
   searchParams,
 }: {

@@ -108,6 +108,22 @@ const ur:Record<string,string>={
   "Payment method":"ادائیگی کا طریقہ","Shipping address":"ترسیل کا پتہ","Start date":"ابتدائی تاریخ","End date":"آخری تاریخ",
   "Closed job archive":"مکمل کام کا ریکارڈ","Check in":"حاضری لگائیں","Check out":"رخصت درج کریں"
 };
+Object.assign(ur,{
+  "{reserved} of {total} active bays reserved":"{total} میں سے {reserved} بے بک ہیں","Pickup: PKR {rate} per km":"پک اپ: {rate} روپے فی کلومیٹر",
+  Navigation:"مینو",Workspace:"ورک اسپیس","Search workspace":"تلاش کریں",Question:"سوال",Retry:"دوبارہ کوشش کریں",OTP:"تصدیقی کوڈ",
+  "Your account":"آپ کا اکاؤنٹ","No active bays listed":"فی الحال کوئی بے درج نہیں",
+  "9:00 AM to 7:00 PM (Pakistan time)":"صبح 9:00 سے شام 7:00 بجے تک (پاکستانی وقت)",
+  "Please sign in to continue.":"جاری رکھنے کے لیے سائن ان کریں۔",
+  "Ask about our packages, prices, parts and opening hours.":"ہمارے پیکیج، قیمتوں، پرزوں اور اوقاتِ کار کے بارے میں پوچھیں۔",
+  "Ask about our packages, prices, parts and opening hours, or your booking and repair status.":"ہمارے پیکیج، قیمتوں، پرزوں اور اوقاتِ کار یا اپنی بکنگ اور مرمت کی صورتحال کے بارے میں پوچھیں۔",
+  "For a fault with your car, please speak to a mechanic.":"گاڑی کی خرابی کے لیے براہِ کرم مکینک سے بات کریں۔",
+  "Something went wrong on our side. Please try again in a moment.":"ہماری طرف سے کوئی مسئلہ پیش آیا۔ براہِ کرم تھوڑی دیر بعد دوبارہ کوشش کریں۔",
+  "This agent is disabled by the administrator.":"یہ سہولت فی الحال بند ہے۔",
+  "Cannot reach the workshop server. Please retry.":"ورکشاپ کے سرور سے رابطہ نہیں ہو سکا۔ دوبارہ کوشش کریں۔",
+  "Use at least 8 characters.":"کم از کم 8 حروف استعمال کریں۔","Passwords must match.":"دونوں پاس ورڈ ایک جیسے ہونے چاہئیں۔",
+  "Apply filters":"فلٹر لگائیں","Min price":"کم از کم قیمت","Max price":"زیادہ سے زیادہ قیمت","Details & fit":"تفصیل اور موزونیت",
+  Packages:"پیکیج","Sign in to book":"بکنگ کے لیے سائن ان کریں","Book package":"پیکیج بک کریں",available:"دستیاب",Page:"صفحہ",unread:"نہ پڑھے گئے"
+});
 const Language=createContext(false);
 export function LanguageProvider({urdu,children}:{urdu:boolean;children:ReactNode}){
   return <Language.Provider value={urdu}>{children}</Language.Provider>;

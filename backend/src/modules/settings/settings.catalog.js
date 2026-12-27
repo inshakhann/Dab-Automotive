@@ -11,7 +11,8 @@ const catalog = {
   "agents.booking.enabled": { type: "boolean", default: false },
   "agents.general.help_reply": {type:"text", max:500, default:""},
   "agents.booking.vehicle_reply": {type:"text", max:500, default:""},
-  "agents.general.enabled": { type: "boolean", default: false },
+  // Rule-based catalogue answers only. AI symptom guidance has its own separate gate.
+  "agents.general.enabled": { type: "boolean", default: true },
   "agents.reminder.enabled": { type: "boolean", default: false },
   "agents.booking.prompt": { type: "text", max: 4000, default: "" },
   "agents.general.prompt": { type: "text", max: 4000, default: "" },

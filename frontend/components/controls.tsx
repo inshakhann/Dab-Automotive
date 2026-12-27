@@ -17,6 +17,7 @@ import {
 } from "lucide-react";
 
 import { motion } from "framer-motion";
+import { useTranslate } from "../lib/language";
 import { timing, useHydratedReducedMotion } from "./motion";
 
 type Base = Omit<ButtonHTMLAttributes<HTMLButtonElement>, "children"> & {
@@ -88,6 +89,7 @@ export function Dialog({
   children: ReactNode;
   onClose: () => void;
 }) {
+  const tr = useTranslate();
   const ref = useRef<HTMLDialogElement>(null);
   const id = useId();
   const reduced = useHydratedReducedMotion();
@@ -152,7 +154,7 @@ export function Dialog({
       >
         <div className="flex items-center justify-between gap-4 mb-4">
           <h2 className="h4" id={id}>
-            {title}
+            {tr(title)}
           </h2>
           <Button variant="icon" aria-label="Close dialog" onClick={close}>
             <X size={20} />

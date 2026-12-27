@@ -12,6 +12,7 @@
     "check": "node scripts/check-syntax.js",
     "setup:local": "node scripts/setup-local.js",
     "seed:owner": "node database/seed-owner.js",
+    "seed:catalogue": "node database/seed-catalogue.js",
     "test:talha": "node --test tests/talha-modules.test.js",
     "test:team": "node --test --test-concurrency=1 test/team.test.js"
   },

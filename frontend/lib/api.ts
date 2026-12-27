@@ -31,7 +31,11 @@ export async function apiRequest(
     ).filter(Boolean).join(" · ");
     const message =
       (response.status === 403 ? "Access denied. " : "") +
-      (validation || json?.message || `Request failed (${response.status}).`);
+      (validation ||
+        (json?.message === "Internal server error"
+          ? "Something went wrong on our side. Please try again in a moment."
+          : json?.message) ||
+        `Request failed (${response.status}).`);
     throw new ApiError(message, response.status);
   }
   return json;

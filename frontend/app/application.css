@@ -4,6 +4,8 @@
 }
 :lang(ur) .app-main :is(input[type=email],input[type=number],input[type=tel],code) { direction:ltr; }
 :lang(ur) .app-main :is(dd, .jump) { unicode-bidi: isolate; }
+/* Catalogue text is stored in English, so each paragraph finds its own direction. */
+[dir="rtl"] .app-main .card p { unicode-bidi: plaintext; text-align: right; }
 .app-main fieldset input[type="checkbox"] {
   width: 22px;
   min-height: 22px;
@@ -195,6 +197,12 @@
   border-radius: 24px;
   border: 1px solid var(--color-divider);
 }
+[dir="rtl"] .app-main .drive {
+  background:
+    linear-gradient(270deg, var(--color-panel) 8%, transparent 64%),
+    url("/coupe.svg") left center/54% auto no-repeat,
+    var(--color-panel);
+}
 .drive .stack {
   max-width: 42%;
 }
@@ -221,6 +229,11 @@
       url("/coupe.svg") center bottom/min(100%, 460px) auto no-repeat,
       var(--color-panel);
     padding: 24px 16px 220px;
+  }
+  [dir="rtl"] .app-main .drive {
+    background:
+      url("/coupe.svg") center bottom/min(100%, 460px) auto no-repeat,
+      var(--color-panel);
   }
   .drive .stack {
     max-width: 100%;
@@ -923,6 +936,35 @@
 }
 .assistant-heading p {
   margin: 0;
+}
+.app-main .assistant-screen > .entry {
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+.field-hint {
+  display: block;
+  margin-top: 6px;
+  color: var(--color-muted);
+}
+.site-footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24px;
+  max-width: 1440px;
+  margin: auto;
+  padding: 32px 4%;
+  border-top: 1px solid var(--color-divider);
+  color: var(--color-secondary);
+}
+.site-footer .actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+.site-footer p {
+  margin: 8px 0 0;
+  line-height: 1.8;
 }
 .conversation-stream {
   max-height: min(56vh, 560px);

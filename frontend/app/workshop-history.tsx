@@ -1,9 +1,10 @@
-import {Word} from "../lib/language";
+import {Word,useTranslate} from "../lib/language";
 import { useState } from "react";
 import { api, Form, Facts, Link, List, Read, type Row } from "./ui";
 import { Button } from "../components/controls";
 
 export function Capacity() {
+  const tr = useTranslate();
   return (
     <Read path="workshop/capacity" poll={30000}>
       {({ data }) => (
@@ -12,8 +13,10 @@ export function Capacity() {
             <h2 className="h4"><Word>Workshop bookings right now</Word></h2>
             <p>
               {data.total
-                ? data.reserved + " of " + data.total + " active bays reserved"
-                : "No active bays listed"}
+                ? tr("{reserved} of {total} active bays reserved")
+                    .replace("{reserved}", data.reserved)
+                    .replace("{total}", data.total)
+                : tr("No active bays listed")}
             </p>
           </div>
           {!!data.total && (

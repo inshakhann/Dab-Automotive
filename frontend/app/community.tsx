@@ -25,8 +25,12 @@ function Assistant({ customer }: { customer: boolean }) {
       <header className="assistant-heading">
         <span className="auth-emblem" aria-hidden="true">DAB</span>
       <p>
-        Ask about packages{customer ? ", your booking or repair status" : ""}.
-        Generative symptom guidance is unavailable.
+        <Word>
+          {customer
+            ? "Ask about our packages, prices, parts and opening hours, or your booking and repair status."
+            : "Ask about our packages, prices, parts and opening hours."}
+        </Word>{" "}
+        <Word>For a fault with your car, please speak to a mechanic.</Word>
       </p>
       </header>
       {customer && (
