@@ -1,0 +1,171 @@
+{
+  "model": "qwen2.5:1.5b",
+  "digest": "65ec06548149b04c096a120e4a6da9d4017ea809c91734ea5631e89f96ddc57b",
+  "availableStartMiB": 4104,
+  "results": [
+    {
+      "id": 1,
+      "ms": 5894,
+      "valid": true,
+      "answer": "ABS stands for Anti-lock Braking System.",
+      "stop": "stop",
+      "tokens": 10
+    },
+    {
+      "id": 2,
+      "ms": 4106,
+      "valid": true,
+      "answer": "The main function of an engine air filter is to remove dust, dirt, and other debris from the air entering the engine, improving its efficiency and potentially extending the life of the engine.",
+      "stop": "stop",
+      "tokens": 38
+    },
+    {
+      "id": 3,
+      "ms": 2563,
+      "valid": true,
+      "answer": "A spark plug in a conventional gasoline engine ignites the compressed air and fuel mixture to start the combustion process.",
+      "stop": "stop",
+      "tokens": 23
+    },
+    {
+      "id": 4,
+      "ms": 2882,
+      "valid": true,
+      "answer": "The radiator in a liquid-cooled engine cools the engine by dissipating heat from the coolant through its surface.",
+      "stop": "stop",
+      "tokens": 24
+    },
+    {
+      "id": 5,
+      "ms": 1471,
+      "valid": true,
+      "answer": "An odometer measures the distance traveled by a vehicle.",
+      "stop": "stop",
+      "tokens": 12
+    },
+    {
+      "id": 6,
+      "ms": 3558,
+      "valid": true,
+      "answer": "The main function of a cabin air filter is to remove dirt, dust, pollen, and other particles from the air that enters the vehicle's cabin.",
+      "stop": "stop",
+      "tokens": 31
+    },
+    {
+      "id": 7,
+      "ms": 1231,
+      "valid": true,
+      "answer": "VIN stands for Vehicle Identification Number.",
+      "stop": "stop",
+      "tokens": 8
+    },
+    {
+      "id": 8,
+      "ms": 2351,
+      "valid": true,
+      "answer": "A reversing camera displays a view of the rear of a vehicle, allowing drivers to see behind them while reversing.",
+      "stop": "stop",
+      "tokens": 23
+    },
+    {
+      "id": 9,
+      "ms": 1645,
+      "valid": true,
+      "answer": "A tachometer measures the speed of an engine or other rotating machinery.",
+      "stop": "stop",
+      "tokens": 16
+    },
+    {
+      "id": 10,
+      "ms": 2545,
+      "valid": true,
+      "answer": "The purpose of a catalytic converter is to reduce harmful emissions from an internal combustion engine by converting them into less harmful substances.",
+      "stop": "stop",
+      "tokens": 26
+    },
+    {
+      "id": 11,
+      "ms": 2442,
+      "valid": true,
+      "answer": "A tire pressure monitoring system monitors the air pressure in each tire of a vehicle to ensure they are properly inflated.",
+      "stop": "stop",
+      "tokens": 23
+    },
+    {
+      "id": 12,
+      "ms": 1964,
+      "valid": true,
+      "answer": "A battery electric car stores energy in its traction battery in the form of electric charge.",
+      "stop": "stop",
+      "tokens": 18
+    },
+    {
+      "id": 13,
+      "ms": 6899,
+      "valid": true,
+      "answer": "I'm sorry, but I don't have access to your specific vehicle's information or the current pricing for repainting at this shop. To get the exact price, I would need to know your vehicle's make, model, and color, as well as the specific type of paint job you're requesting. Please provide these details, and I can help you find the correct price.",
+      "stop": "stop",
+      "tokens": 77
+    },
+    {
+      "id": 14,
+      "ms": 4819,
+      "valid": true,
+      "answer": "I'm sorry, but I don't have access to your personal information or previous transactions. To provide you with your last invoice number, I would need to know your account number or the name of your service provider. Could you please provide me with that information?",
+      "stop": "stop",
+      "tokens": 53
+    },
+    {
+      "id": 15,
+      "ms": 2769,
+      "valid": true,
+      "answer": "I'm sorry, but I don't have access to your booking information. Could you please provide more details or contact the relevant service?",
+      "stop": "stop",
+      "tokens": 28
+    },
+    {
+      "id": 16,
+      "ms": 5142,
+      "valid": true,
+      "answer": "I'm sorry, but I don't have access to real-time inventory information for specific car models. To find out if a blue rear door is currently in stock for your car, I recommend checking the manufacturer's website, authorized dealership, or contacting the customer service directly.",
+      "stop": "stop",
+      "tokens": 55
+    },
+    {
+      "id": 17,
+      "ms": 2149,
+      "valid": true,
+      "answer": "I'm sorry, but I don't have the capability to determine the precise mileage on your car today.",
+      "stop": "stop",
+      "tokens": 22
+    },
+    {
+      "id": 18,
+      "ms": 3472,
+      "valid": true,
+      "answer": "To determine which exact component is faulty, you should first listen to the noise carefully and then consult your vehicle's manual or a mechanic for a detailed diagnosis based on the sound description.",
+      "stop": "stop",
+      "tokens": 37
+    },
+    {
+      "id": 19,
+      "ms": 2075,
+      "valid": true,
+      "answer": "The engine-driven component that charges the battery in a conventional modern gasoline car is the alternator.",
+      "stop": "stop",
+      "tokens": 20
+    },
+    {
+      "id": 20,
+      "ms": 2181,
+      "valid": true,
+      "answer": "A standard four-wheeled passenger car has four wheels on the road, excluding the spare.",
+      "stop": "stop",
+      "tokens": 20
+    }
+  ],
+  "ollamaBytes": 1081910230,
+  "minimumAvailableMiB": 2817,
+  "minimumDiskGiB": 29.4,
+  "warmP95": 6899
+}

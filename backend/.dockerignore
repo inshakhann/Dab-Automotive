@@ -1,0 +1,11 @@
+
+node_modules
+dab-adb-voice-agent/node_modules
+.env
+.env.*
+!.env.example
+.wwebjs_auth
+.git
+coverage
+uploads
+npm-debug.log
