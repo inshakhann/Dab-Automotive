@@ -17,7 +17,7 @@ export async function readSession(): Promise<{
     const base = new URL(
       process.env.DAB_API_URL || "http://127.0.0.1:5000/api/",
     );
-    if (process.env.NODE_ENV === "production" &&
+    if (process.env.NODE_ENV === "production" && process.env.DAB_DEMO !== "1" &&
         (base.protocol !== "https:" || ["localhost", "127.0.0.1", "[::1]"].includes(base.hostname)))
       throw Error("Production DAB_API_URL must use HTTPS.");
     if (
