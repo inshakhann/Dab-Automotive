@@ -4,6 +4,43 @@ const Module = require("node:module");
 const { EventEmitter } = require("node:events");
 
 // This file runs in its own Node test process. Never connect to a provider.
+test("HTTPS email accepts only confirmed submissions and never retries via SMTP", async t => {
+  const path = require.resolve("../src/integrations/email.service");
+  const old = process.env;
+  const cached = require.cache[path];
+  t.after(() => {
+    process.env = old;
+    delete require.cache[path];
+    if (cached) require.cache[path] = cached;
+  });
+  process.env = { ...old, MAIL_MODE: "brevo", MAIL_FROM: "sender@example.invalid", BREVO_API_KEY: "" };
+  delete require.cache[path];
+  const mail = require(path);
+  const send = () => mail.sendPasswordResetOtp("user@example.invalid", "123456");
+  const request = t.mock.method(global, "fetch", async () =>
+    Response.json({ messageId: "test" }, { status: 201 }));
+  await assert.rejects(send, /BREVO_API_KEY/);
+  assert.equal(request.mock.callCount(), 0);
+  process.env.BREVO_API_KEY = "offline-test";
+  await send();
+  const [url, options] = request.mock.calls[0].arguments;
+  assert.equal(url, "https://api.brevo.com/v3/smtp/email");
+  assert.equal(options.redirect, "error");
+  assert.equal(options.headers["api-key"], "offline-test");
+  const body = JSON.parse(options.body);
+  assert.equal(body.sender.email, "sender@example.invalid");
+  assert.deepEqual(body.to, [{ email: "user@example.invalid" }]);
+  assert.match(body.textContent, /123456/);
+  await mail.sendStaffDecisionEmail({ email: "staff@example.invalid", status: "active", role: "mechanic" });
+  for (const status of [201, 401, 429, 500]) {
+    request.mock.mockImplementation(async () => Response.json({ message: "private" }, { status }));
+    await assert.rejects(send, e => e.code === "BREVO_HTTP_" + status && !e.message.includes("private"));
+  }
+  request.mock.mockImplementation(async () => { throw new Error("timeout"); });
+  await assert.rejects(send, /timeout/);
+  assert.equal(request.mock.callCount(), 7);
+});
+
 const adapter = name => require("../src/integrations/" + name + ".service");
 const settings = require.resolve("../src/modules/settings/settings.service");
 require.cache[settings] = { exports: { getSetting: async key =>

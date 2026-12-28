@@ -2,8 +2,8 @@ const nodemailer = require("nodemailer");
 
 const mailMode = process.env.MAIL_MODE;
 
-if (!["test", "smtp"].includes(mailMode)) {
-  throw new Error("Set MAIL_MODE to test or smtp in .env.");
+if (!["test", "smtp", "brevo"].includes(mailMode)) {
+  throw new Error("Set MAIL_MODE to test, smtp or brevo.");
 }
 
 if (mailMode === "test" && process.env.NODE_ENV === "production") {
@@ -13,6 +13,40 @@ if (mailMode === "test" && process.env.NODE_ENV === "production") {
 let mailerPromise;
 
 async function buildMailer() {
+  if (mailMode === "brevo") {
+    const key = process.env.BREVO_API_KEY?.trim();
+    const from = process.env.MAIL_FROM?.trim();
+    if (!key || !from) throw new Error("Brevo requires BREVO_API_KEY and MAIL_FROM.");
+    return {
+      from,
+      transport: {
+        async sendMail({ to, subject, text }) {
+          const response = await fetch("https://api.brevo.com/v3/smtp/email", {
+            method: "POST",
+            redirect: "error",
+            signal: AbortSignal.timeout(15000),
+            headers: { "api-key": key, "Content-Type": "application/json" },
+            body: JSON.stringify({
+              sender: { name: "Dab Automotive", email: from },
+              to: [{ email: to }],
+              subject,
+              textContent: text,
+            }),
+          });
+          // Never include provider payloads, recipients or reset codes in errors.
+          const result = response.status === 201
+            ? await response.json().catch(() => null)
+            : null;
+          if (typeof result?.messageId !== "string" || !result.messageId.trim()) {
+            const error = new Error("Email provider did not confirm acceptance.");
+            error.code = "BREVO_HTTP_" + response.status;
+            throw error;
+          }
+          return { accepted: [to] };
+        },
+      },
+    };
+  }
   if (mailMode === "test") {
     const account = await nodemailer.createTestAccount();
 
