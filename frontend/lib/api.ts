@@ -2,10 +2,12 @@ export type ApiRow = Record<string, unknown>;
 
 export class ApiError extends Error {
   status?: number;
+  code?: string;
 
-  constructor(message: string, status?: number) {
+  constructor(message: string, status?: number, code?: string) {
     super(message);
     this.status = status;
+    this.code = code;
   }
 }
 
@@ -30,13 +32,13 @@ export async function apiRequest(
       (item: ApiRow) => item.msg || item.message,
     ).filter(Boolean).join(" · ");
     const message =
-      (response.status === 403 ? "Access denied. " : "") +
+      (response.status === 403 && !json?.code ? "Access denied. " : "") +
       (validation ||
         (json?.message === "Internal server error"
           ? "Something went wrong on our side. Please try again in a moment."
           : json?.message) ||
         `Request failed (${response.status}).`);
-    throw new ApiError(message, response.status);
+    throw new ApiError(message, response.status, json?.code);
   }
   return json;
 }

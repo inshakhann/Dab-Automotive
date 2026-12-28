@@ -83,7 +83,7 @@ FROM schema_migrations
 ORDER BY filename;
 ```
 
-The current migration set is 001 through 023.
+The current migration set is 001 through 027.
 
 ### Rollback
 
@@ -128,7 +128,9 @@ The health endpoint runs `SELECT current_database()`.
 | `OTP_SECRET` | Stable password-reset OTP secret |
 | `SETTINGS_ENCRYPTION_KEY` | Exactly 64 hexadecimal characters |
 | `CLIENT_URL` | Exact Vercel origin, without trailing slash |
-| `MAIL_MODE` | Use `smtp` in production |
+| `MAIL_MODE` | Use `smtp` or `brevo` in production |
+| `BREVO_API_KEY` | Required with `MAIL_MODE=brevo` |
+| `EMAIL_VERIFICATION_REQUIRED` | Optional `true`/`false`; by default new sign-ups need an emailed code only with `brevo` |
 | `SMTP_HOST` | SMTP host |
 | `SMTP_PORT` | `465` or `587` |
 | `SMTP_USER` | SMTP username |

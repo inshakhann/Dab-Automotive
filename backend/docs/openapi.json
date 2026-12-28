@@ -51,6 +51,10 @@
               },
               "additionalProperties": false
             }
+          },
+          "code": {
+            "type": "string",
+            "description": "Machine-readable reason, for example EMAIL_NOT_VERIFIED."
           }
         },
         "additionalProperties": false,
@@ -117,6 +121,10 @@
           },
           "user": {
             "$ref": "#/components/schemas/User"
+          },
+          "verification_required": {
+            "type": "boolean",
+            "description": "Sign-up only. True when the emailed code must be entered before login."
           }
         },
         "additionalProperties": true
@@ -553,7 +561,7 @@
         "tags": [
           "Authentication"
         ],
-        "description": "Public staff signup remains pending with customer privileges until reviewed.",
+        "description": "Public staff signup remains pending with customer privileges until reviewed. When email verification is on, verification_required is true and a six-digit code is emailed.",
         "responses": {
           "201": {
             "description": "Successful response",
@@ -656,7 +664,9 @@
                   },
                   "phone": {
                     "type": "string",
-                    "pattern": "^\\+?[0-9 ()-]{7,30}$"
+                    "pattern": "^[\\s()-]*(?:(?:\\+?92|0)[\\s()-]*3(?:[\\s()-]*\\d){9}|\\+[1-9](?:[\\s()-]*\\d){7,14})[\\s()-]*$",
+                    "description": "Pakistani mobile (03001234567, 923001234567 or +923001234567) or an international number starting with +. Spaces, dashes and brackets are removed.",
+                    "example": "03001234567"
                   },
                   "password": {
                     "type": "string",
@@ -694,7 +704,7 @@
         "tags": [
           "Authentication"
         ],
-        "description": "Five wrong passwords lock an account for 15 minutes. Tokens expire in one hour.",
+        "description": "Five wrong passwords lock an account for 15 minutes. Tokens expire in one hour. A correct password on an unconfirmed account returns 403 with code EMAIL_NOT_VERIFIED.",
         "responses": {
           "200": {
             "description": "Successful response",
@@ -798,6 +808,237 @@
                 "required": [
                   "email",
                   "password"
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    "/auth/verify-email": {
+      "post": {
+        "summary": "Confirm an email address using a code",
+        "operationId": "post_auth_verify_email",
+        "tags": [
+          "Authentication"
+        ],
+        "description": "Single-use code from sign-up, valid for 10 minutes and at most 5 wrong attempts. A password-reset code is not accepted here.",
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Message"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid or revoked token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Insufficient permission or inactive account",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Record not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflicting state",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many attempts",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal server error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "email": {
+                    "type": "string",
+                    "format": "email"
+                  },
+                  "otp": {
+                    "type": "string",
+                    "pattern": "^[0-9]{6}$"
+                  }
+                },
+                "additionalProperties": false,
+                "required": [
+                  "email",
+                  "otp"
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    "/auth/resend-verification": {
+      "post": {
+        "summary": "Send a new email-confirmation code",
+        "operationId": "post_auth_resend_verification",
+        "tags": [
+          "Authentication"
+        ],
+        "description": "Always returns 202, whether or not the account exists. 60-second cooldown; at most 3 codes per hour, shared with password-reset codes.",
+        "responses": {
+          "202": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Message"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid or revoked token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Insufficient permission or inactive account",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Record not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflicting state",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many attempts",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal server error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "email": {
+                    "type": "string",
+                    "format": "email"
+                  }
+                },
+                "additionalProperties": false,
+                "required": [
+                  "email"
                 ]
               }
             }
@@ -1241,7 +1482,9 @@
                   },
                   "phone": {
                     "type": "string",
-                    "pattern": "^\\+?[0-9 ()-]{7,30}$"
+                    "pattern": "^[\\s()-]*(?:(?:\\+?92|0)[\\s()-]*3(?:[\\s()-]*\\d){9}|\\+[1-9](?:[\\s()-]*\\d){7,14})[\\s()-]*$",
+                    "description": "Pakistani mobile (03001234567, 923001234567 or +923001234567) or an international number starting with +. Spaces, dashes and brackets are removed.",
+                    "example": "03001234567"
                   },
                   "preferred_language": {
                     "type": "string",
@@ -1517,7 +1760,9 @@
                   },
                   "phone": {
                     "type": "string",
-                    "pattern": "^\\+?[0-9 ()-]{7,30}$"
+                    "pattern": "^[\\s()-]*(?:(?:\\+?92|0)[\\s()-]*3(?:[\\s()-]*\\d){9}|\\+[1-9](?:[\\s()-]*\\d){7,14})[\\s()-]*$",
+                    "description": "Pakistani mobile (03001234567, 923001234567 or +923001234567) or an international number starting with +. Spaces, dashes and brackets are removed.",
+                    "example": "03001234567"
                   },
                   "preferred_language": {
                     "type": "string",
@@ -1780,7 +2025,9 @@
                   },
                   "phone": {
                     "type": "string",
-                    "pattern": "^\\+?[0-9 ()-]{7,30}$"
+                    "pattern": "^[\\s()-]*(?:(?:\\+?92|0)[\\s()-]*3(?:[\\s()-]*\\d){9}|\\+[1-9](?:[\\s()-]*\\d){7,14})[\\s()-]*$",
+                    "description": "Pakistani mobile (03001234567, 923001234567 or +923001234567) or an international number starting with +. Spaces, dashes and brackets are removed.",
+                    "example": "03001234567"
                   },
                   "preferred_language": {
                     "type": "string",

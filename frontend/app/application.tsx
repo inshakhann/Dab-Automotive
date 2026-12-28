@@ -47,7 +47,8 @@ function Login({ hydrated }: { hydrated: boolean }) {
     [notice, say] = useState("");
   const signup = mode === "register",
     reset = mode === "reset-password",
-    forgot = mode === "forgot-password";
+    forgot = mode === "forgot-password",
+    verify = mode === "verify-email";
   return (
     <section
       className="card stack access auth-screen"
@@ -58,6 +59,8 @@ function Login({ hydrated }: { hydrated: boolean }) {
         <h2 className="h2">
         {tr(signup
           ? "Create account"
+          : verify
+          ? "Confirm your email"
           : reset
             ? "Enter your code"
             : forgot
@@ -65,7 +68,8 @@ function Login({ hydrated }: { hydrated: boolean }) {
               : "Welcome back")}
         </h2>
       </header>
-      {notice && <p role="status">{notice}</p>}
+      {notice && <p role="status">{tr(notice)}</p>}
+      {verify && <p><bdi>{email}</bdi></p>}
       {auth.error && <p role="alert">{tr(auth.error)}</p>}
       {signup && (
         <p className="auth-note">
@@ -77,11 +81,15 @@ function Login({ hydrated }: { hydrated: boolean }) {
           key={mode}
           initial={{ email }}
           fields={[
-            "email:email",
+            ...(verify ? [] : ["email:email"]),
             ...(signup
               ? [
                   "full_name",
-                  "phone:tel",
+                  {
+                    name: "phone",
+                    type: "tel",
+                    hint: "Example: 03001234567 or +923001234567.",
+                  },
                   choose(
                     "role",
                     ["customer", "mechanic", "store_manager"],
@@ -89,7 +97,9 @@ function Login({ hydrated }: { hydrated: boolean }) {
                   ),
                 ]
               : []),
-            ...(reset
+            ...(verify
+              ? [{ name: "otp", label: "OTP" }]
+              : reset
               ? [
                   { name: "otp", label: "OTP" },
                   {
@@ -113,6 +123,8 @@ function Login({ hydrated }: { hydrated: boolean }) {
           submit={
             signup
               ? "Register"
+              : verify
+              ? "Confirm email"
               : reset
                 ? "Reset password"
                 : forgot
@@ -122,19 +134,46 @@ function Login({ hydrated }: { hydrated: boolean }) {
           run={async (v) => {
             if (reset && v.new_password !== v.confirm_password)
               throw Error("Passwords must match.");
-            const r =
-              mode === "login"
-                ? await dispatch(login({ email: v.email, password: v.password })).unwrap()
-                : await api("auth/" + mode, "POST", v);
+            if (verify) {
+              const r = await api("auth/verify-email", "POST", { ...v, email });
+              say(r.message);
+              set("login");
+              return;
+            }
+            let r;
+            try {
+              r =
+                mode === "login"
+                  ? await dispatch(login({ email: v.email, password: v.password })).unwrap()
+                  : await api("auth/" + mode, "POST", v);
+            } catch (e) {
+              if ((e as { code?: string }).code !== "EMAIL_NOT_VERIFIED") throw e;
+              save(v.email);
+              say((e as Error).message);
+              set("verify-email");
+              return;
+            }
             save(v.email);
             if (mode === "login") {
               location.replace("/");
               return;
             }
-            say(r.message || "Request accepted.");
-            set(forgot ? "reset-password" : "login");
+            say(String(r.message || "Request accepted."));
+            set(
+              r.verification_required
+                ? "verify-email"
+                : forgot
+                  ? "reset-password"
+                  : "login",
+            );
           }}
         />
+        {verify && (
+          <Form
+            submit="Send a new code"
+            run={() => api("auth/resend-verification", "POST", { email })}
+          />
+        )}
       </div>
       <div className="actions auth-switcher" role="group" aria-label="Account options">
         {Object.entries({

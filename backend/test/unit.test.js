@@ -92,7 +92,7 @@ test("OpenAPI document validates the unified core API documentation", async () =
       (count, path) => count + Object.keys(path).length,
       0,
     ),
-    145,
+    147,
   );
   const corrections = spec.paths["/workshop/jobs/{id}/corrections"];
   assert.ok(corrections.get && corrections.post);
@@ -472,5 +472,54 @@ test("register and login diagnostics never include request or SQL data", async (
     if (previousController) require.cache[controllerPath] = previousController;
     if (previousService) require.cache[servicePath] = previousService;
     else delete require.cache[servicePath];
+  }
+});
+
+test("phone numbers accept Pakistani mobiles and international numbers only", () => {
+  const { normalizePhone } = require("../src/common/phone");
+  for (const [input, stored] of [
+    ["03001234567", "03001234567"],
+    [" 0300-123 4567 ", "03001234567"],
+    ["923001234567", "923001234567"],
+    ["+92 (300) 1234567", "+923001234567"],
+    ["+44 20 7946 0958", "+442079460958"],
+  ])
+    assert.equal(normalizePhone(input), stored);
+  for (const bad of [
+    "1234567", "-------", "0300123456", "030012345678", "+92300123456",
+    "04001234567", "+0123456789", "0300abc4567", "", null, 3001234567,
+  ])
+    assert.equal(normalizePhone(bad), null, String(bad));
+
+  // Reminder channels must still understand every stored Pakistani format.
+  const fs = require("node:fs");
+  const path = require("node:path");
+  const vm = require("node:vm");
+  const load = (file, name) => {
+    const source = fs.readFileSync(
+      path.join(__dirname, "../src/integrations", file), "utf8");
+    const code = source.match(new RegExp(`function ${name}\\([\\s\\S]*?\\n}`))[0];
+    return vm.runInNewContext(`(${code})`);
+  };
+  const whatsapp = load("whatsapp.service.js", "formatWhatsAppId");
+  const voice = load("voice.service.js", "formatE164Pakistan");
+  for (const phone of ["0300-1234567", "923001234567", "+92 300 1234567"]) {
+    assert.equal(whatsapp(normalizePhone(phone)), "923001234567@c.us");
+    assert.equal(voice(normalizePhone(phone)), "+923001234567");
+  }
+});
+
+test("a verification code cannot be used as a password-reset code", () => {
+  const previous = process.env.OTP_SECRET;
+  process.env.OTP_SECRET = previous || "unit-only-otp-secret-at-least-32-bytes";
+  try {
+    const { RESET, VERIFY_EMAIL, hashOtp, otpMatches } =
+      require("../src/modules/auth/otp");
+    const hash = hashOtp(VERIFY_EMAIL, 7, "123456");
+    assert.equal(otpMatches(VERIFY_EMAIL, 7, "123456", hash), true);
+    assert.equal(otpMatches(RESET, 7, "123456", hash), false);
+    assert.equal(otpMatches(VERIFY_EMAIL, 8, "123456", hash), false);
+  } finally {
+    if (previous === undefined) delete process.env.OTP_SECRET;
   }
 });

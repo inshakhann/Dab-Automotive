@@ -12,6 +12,10 @@ The backend does not trust forwarded headers by default. Only after verifying th
 
 For real delivery use `MAIL_MODE=smtp`, `SMTP_HOST`, `SMTP_PORT` (465 or 587), `SMTP_USER`, `SMTP_PASS`, and `MAIL_FROM`. Restart the backend and test with your own inbox. Use the mail provider's app password or SMTP credentials. No credential is supplied in the ZIP.
 
+Hosts that block SMTP can send over HTTPS with `MAIL_MODE=brevo`, `BREVO_API_KEY` and a verified `MAIL_FROM`.
+
+New sign-ups confirm their email with a six-digit code (10 minutes, 5 attempts, 60-second cooldown, 3 codes per hour). This is on by default with `MAIL_MODE=brevo` and off otherwise; `EMAIL_VERIFICATION_REQUIRED=true` or `false` overrides it. It needs migration 027. Until that is applied, sign-up works without a code and the backend logs a warning. Existing accounts and accounts created by staff count as verified.
+
 ## Llama and booking assistant
 
 Keep GENERAL_AI_QUALITY_APPROVED=false. The administrator setting agents.general.enabled gates deterministic FAQs, status, fallback and handoff. Only authenticated symptom generation requires both switches. The provider gate failed. The API returns a preliminary disclaimer and directs users to a mechanic when guidance is unavailable. Booking has its own agents.booking.enabled switch. See [booking and Google setup](DELIVERABLE_2.md).
@@ -62,7 +66,7 @@ Set `REMINDERS_ENABLED=true` in `.env`, restart, and enable `agents.reminder.ena
 
 ### Booking reminder delivery results
 
-Apply all current migrations through 026 before running this version. For a WhatsApp-only booking test set `BOOKING_EMAIL_ENABLED=false` and `OWNER_ALERTS_ENABLED=false` in the isolated process. The second switch skips the entire owner alert scan, including its in-app alerts. Both switches default to enabled. Leave `VOICE_CALL_ENABLED=false`. Use only disposable data and the intended recipient.
+Apply all current migrations through 027 before running this version. For a WhatsApp-only booking test set `BOOKING_EMAIL_ENABLED=false` and `OWNER_ALERTS_ENABLED=false` in the isolated process. The second switch skips the entire owner alert scan, including its in-app alerts. Both switches default to enabled. Leave `VOICE_CALL_ENABLED=false`. Use only disposable data and the intended recipient.
 
 Inspect outcomes without selecting recipient details.
 

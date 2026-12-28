@@ -145,6 +145,32 @@ async function sendPasswordResetOtp(email, otp) {
   }
 }
 
+async function sendEmailVerificationOtp(email, otp) {
+  const { transport, from } = await getMailer();
+
+  const info = await transport.sendMail({
+    from: { name: "Dab Automotive", address: from },
+    to: email,
+    subject: "Confirm your email for Dab Automotive",
+    text: [
+      "Welcome to Dab Automotive.",
+      "",
+      `Your confirmation code is: ${otp}`,
+      "",
+      "This code expires in 10 minutes and can be used once.",
+      "If you did not create this account, ignore this email.",
+    ].join("\n"),
+  });
+
+  if (!info.accepted || info.accepted.length === 0) {
+    throw new Error("The email server did not accept the message.");
+  }
+
+  if (mailMode === "test") {
+    console.log("Open this test email:", nodemailer.getTestMessageUrl(info));
+  }
+}
+
 async function sendStaffDecisionEmail(user) {
   const { transport, from } = await getMailer();
 
@@ -176,6 +202,7 @@ async function sendStaffDecisionEmail(user) {
 
 module.exports = {
   sendPasswordResetOtp,
+  sendEmailVerificationOtp,
   sendStaffDecisionEmail,
 };
 

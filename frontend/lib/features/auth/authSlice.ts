@@ -27,7 +27,11 @@ const authSlice = createSlice({
       })
       .addCase(login.rejected, (state, action) => {
         state.loading = false;
-        state.error = action.error.message || "Sign-in failed.";
+        // The sign-in screen moves to its code step instead of showing an error.
+        state.error =
+          action.error.code === "EMAIL_NOT_VERIFIED"
+            ? undefined
+            : action.error.message || "Sign-in failed.";
       });
   },
 });

@@ -1,4 +1,5 @@
 const { body } = require("express-validator");
+const { phoneRule } = require("../../common/phone");
 
 function checkProfileFields(req, res, next) {
   const data = req.body;
@@ -48,14 +49,7 @@ const profileValidation = [
     .isLength({ min: 2, max: 100 })
     .withMessage("Full name must contain 2 to 100 characters."),
 
-  body("phone")
-    .optional()
-    .isString()
-    .withMessage("Phone must be provided as text.")
-    .bail()
-    .trim()
-    .matches(/^\+?[0-9 ()-]{7,30}$/)
-    .withMessage("Enter a valid phone number."),
+  phoneRule(body("phone").optional()),
 
   body("preferred_language")
     .optional()

@@ -1,33 +1,11 @@
-const crypto = require("crypto");
 const bcrypt = require("bcrypt");
 
 const repository = require("./password-reset.repository");
 
 const { sendPasswordResetOtp } = require("../../integrations/email.service");
 
-const otpSecret = process.env.OTP_SECRET;
-
-if (!otpSecret || Buffer.byteLength(otpSecret, "utf8") < 32) {
-  throw new Error("OTP_SECRET must contain at least 32 bytes. Check .env.");
-}
-
-function hashOtp(userId, otp) {
-  return crypto
-    .createHmac("sha256", otpSecret)
-    .update(`${userId}:${otp}`)
-    .digest("hex");
-}
-
-function otpMatches(userId, submittedOtp, storedHash) {
-  const submitted = Buffer.from(hashOtp(userId, submittedOtp), "hex");
-
-  const stored = Buffer.from(storedHash, "hex");
-
-  return (
-    submitted.length === stored.length &&
-    crypto.timingSafeEqual(submitted, stored)
-  );
-}
+const { RESET, generateOtp, hashOtp, otpMatches } = require("./otp");
+const { markVerified } = require("./email-verification.repository");
 
 function canResetPassword(user) {
   return user && ["active", "pending"].includes(user.status);
@@ -47,9 +25,9 @@ async function requestPasswordReset(email) {
         return null;
       }
 
-      const otp = String(crypto.randomInt(100000, 1000000));
+      const otp = generateOtp();
 
-      const otpHash = hashOtp(user.id, otp);
+      const otpHash = hashOtp(RESET, user.id, otp);
 
       await repository.invalidateUserOtps(client, user.id);
 
@@ -90,17 +68,22 @@ async function resetPassword(data) {
       return false;
     }
 
-    if (!otpMatches(user.id, data.otp, record.otp_hash)) {
+    if (!otpMatches(RESET, user.id, data.otp, record.otp_hash)) {
       await repository.recordWrongOtp(client, record.id);
       return false;
     }
 
-    return repository.applyPasswordReset(
+    const applied = await repository.applyPasswordReset(
       client,
       user.id,
       record.id,
       passwordHash,
     );
+
+    // The code arrived by email, so the address is proven too.
+    if (applied) await markVerified(client, user.id);
+
+    return applied;
   });
 }
 

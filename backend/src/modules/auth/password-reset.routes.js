@@ -9,8 +9,14 @@ const {
 } = require("./password-reset.controller");
 
 const {
+  verifyEmail,
+  resendVerification,
+} = require("./email-verification.controller");
+
+const {
   forgotPasswordValidation,
   resetPasswordValidation,
+  verifyEmailValidation,
 } = require("./password-reset.validation");
 
 const router = express.Router();
@@ -37,6 +43,32 @@ const forgotLimiter = createLimiter(
 const resetLimiter = createLimiter(
   20,
   "Too many reset attempts. Please try again later.",
+);
+
+const verifyLimiter = createLimiter(
+  20,
+  "Too many verification attempts. Please try again later.",
+);
+
+const resendLimiter = createLimiter(
+  10,
+  "Too many verification-code requests. Please try again later.",
+);
+
+router.post(
+  "/verify-email",
+  verifyLimiter,
+  verifyEmailValidation,
+  validate,
+  verifyEmail,
+);
+
+router.post(
+  "/resend-verification",
+  resendLimiter,
+  forgotPasswordValidation,
+  validate,
+  resendVerification,
 );
 
 router.post(
