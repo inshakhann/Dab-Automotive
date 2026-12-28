@@ -120,7 +120,16 @@ Object.assign(ur,{
   "Something went wrong on our side. Please try again in a moment.":"ہماری طرف سے کوئی مسئلہ پیش آیا۔ براہِ کرم تھوڑی دیر بعد دوبارہ کوشش کریں۔",
   "This agent is disabled by the administrator.":"یہ سہولت فی الحال بند ہے۔",
   "Cannot reach the workshop server. Please retry.":"ورکشاپ کے سرور سے رابطہ نہیں ہو سکا۔ دوبارہ کوشش کریں۔",
-  "Use at least 8 characters.":"کم از کم 8 حروف استعمال کریں۔","Passwords must match.":"دونوں پاس ورڈ ایک جیسے ہونے چاہئیں۔",
+  "Use at least 8 characters.":"کم از کم 8 حروف استعمال کریں۔","Confirm your email":"اپنی ای میل کی تصدیق کریں","Confirm email":"ای میل کی تصدیق کریں","Send a new code":"نیا کوڈ بھیجیں",
+  "Example: 03001234567 or +923001234567.":"مثال: 03001234567 یا +923001234567۔",
+  "Enter a valid phone number, for example 03001234567 or +923001234567.":"درست فون نمبر درج کریں، مثلاً 03001234567 یا +923001234567۔",
+  "Confirm your email first. Enter the code we sent you, or request a new one.":"پہلے اپنی ای میل کی تصدیق کریں۔ ہمارا بھیجا ہوا کوڈ درج کریں یا نیا کوڈ منگوائیں۔",
+  "Customer registered successfully. Enter the code we emailed you to confirm your address.":"اکاؤنٹ بن گیا ہے۔ ای میل کی تصدیق کے لیے ہمارا بھیجا ہوا کوڈ درج کریں۔",
+  "Staff registration submitted. Approval is required. Enter the code we emailed you to confirm your address.":"عملے کی درخواست جمع ہو گئی ہے اور منظوری درکار ہے۔ ای میل کی تصدیق کے لیے ہمارا بھیجا ہوا کوڈ درج کریں۔",
+  "Email confirmed. You can now sign in.":"ای میل کی تصدیق ہو گئی۔ اب آپ سائن ان کر سکتے ہیں۔",
+  "Invalid or expired code. Request a new code if needed.":"کوڈ غلط ہے یا اس کی میعاد ختم ہو چکی ہے۔ ضرورت ہو تو نیا کوڈ منگوائیں۔",
+  "If this account still needs confirming, a new code will be sent. Please wait a minute before requesting another.":"اگر اس اکاؤنٹ کی تصدیق باقی ہے تو نیا کوڈ بھیج دیا جائے گا۔ دوبارہ درخواست سے پہلے ایک منٹ انتظار کریں۔",
+  "Passwords must match.":"دونوں پاس ورڈ ایک جیسے ہونے چاہئیں۔",
   "Apply filters":"فلٹر لگائیں","Min price":"کم از کم قیمت","Max price":"زیادہ سے زیادہ قیمت","Details & fit":"تفصیل اور موزونیت",
   Packages:"پیکیج","Sign in to book":"بکنگ کے لیے سائن ان کریں","Book package":"پیکیج بک کریں",available:"دستیاب",Page:"صفحہ",unread:"نہ پڑھے گئے"
 });

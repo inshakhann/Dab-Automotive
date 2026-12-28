@@ -144,6 +144,10 @@ test("Dab Automotive PostgreSQL and HTTP integration", async (t) => {
     email.sendPasswordResetOtp = async (email, otp) => {
       delivered.push({ email, otp });
     };
+    email.sendEmailVerificationOtp = async (email, otp) => {
+      if (email.startsWith("undeliverable")) throw new Error("Mail is down");
+      delivered.push({ email, otp, verify: true });
+    };
     email.sendStaffDecisionEmail = async () => {};
     const app = require("../src/app");
     appPool = require("../src/config/db");
@@ -507,6 +511,116 @@ test("Dab Automotive PostgreSQL and HTTP integration", async (t) => {
           [customer.id],
         );
         customer.token = (await login(customer.email)).access_token;
+      },
+    );
+    await t.test(
+      "registration rejects malformed phone numbers and stores a clean one",
+      async () => {
+        const body = { full_name: "Test User", password };
+        for (const phone of ["1234567", "-------", "0300123456"]) {
+          const r = await api("POST", "/api/auth/register", null,
+            { ...body, email: "phone.integration@example.com", phone }, 400);
+          assert.match(r.errors[0].message, /03001234567/);
+        }
+        const saved = await api("POST", "/api/auth/register", null,
+          { ...body, email: "phone.integration@example.com", phone: "0300-123 4567" }, 201);
+        assert.equal(saved.user.phone, "03001234567");
+        assert.equal(saved.verification_required, false);
+        await api("PUT", `/api/users/${saved.user.id}`, owner.token, { phone: "12345678" }, 400);
+      },
+    );
+    await t.test(
+      "new sign-ups confirm their email before login",
+      async () => {
+        const sent = (email) => delivered.filter((d) => d.email === email && d.verify);
+        const waitFor = async (email, n) => {
+          const until = Date.now() + 5000;
+          while (sent(email).length < n && Date.now() < until)
+            await new Promise((r) => setTimeout(r, 20));
+          assert.equal(sent(email).length, n);
+          return sent(email).at(-1).otp;
+        };
+        const signUp = (email) => api("POST", "/api/auth/register", null,
+          { full_name: "Test User", email, phone: "03001234567", password }, 201);
+        const verify = (email, otp, expected = 200) =>
+          api("POST", "/api/auth/verify-email", null, { email, otp }, expected);
+        const later = (id) => appPool.query(
+          "UPDATE otp_tokens SET created_at=clock_timestamp()-INTERVAL '61 seconds' WHERE user_id=$1", [id]);
+
+        process.env.EMAIL_VERIFICATION_REQUIRED = "true";
+        try {
+          const email = "verify.integration@example.com";
+          const created = await signUp(email);
+          assert.equal(created.verification_required, true);
+          const code = await waitFor(email, 1);
+          const wrong = code === "000000" ? "000001" : "000000";
+
+          assert.equal((await login(email, password, 403)).code, "EMAIL_NOT_VERIFIED");
+          assert.equal((await login(email, "WrongPassword@1", 401)).code, undefined);
+          await reset(email, code, 400);
+          await verify(email, wrong, 400);
+          await verify("nobody.integration@example.com", code, 400);
+          await verify(email, code);
+          await verify(email, code, 400);
+          await login(email);
+
+          // Resending answers the same for known and unknown addresses.
+          const slow = "resend.integration@example.com";
+          const user = (await signUp(slow)).user;
+          const first = await waitFor(slow, 1);
+          await later(user.id);
+          const known = await api("POST", "/api/auth/resend-verification", null, { email: slow }, 202);
+          const unknown = await api("POST", "/api/auth/resend-verification", null,
+            { email: "nobody.integration@example.com" }, 202);
+          assert.deepEqual(known, unknown);
+          const second = await waitFor(slow, 2);
+          if (first !== second) await verify(slow, first, 400);
+
+          // Resetting the password by email proves the address as well.
+          await later(user.id);
+          await reset(slow, await otpRequest(slow));
+          await login(slow, "ReplacementPass@2026");
+
+          // A mail failure keeps the account but does not let it in.
+          const down = "undeliverable.integration@example.com";
+          const failed = (await signUp(down)).user;
+          const until = Date.now() + 5000;
+          let row;
+          do {
+            await new Promise((r) => setTimeout(r, 20));
+            row = (await appPool.query(
+              "SELECT used_at FROM otp_tokens WHERE user_id=$1", [failed.id])).rows[0];
+          } while (!row?.used_at && Date.now() < until);
+          assert.ok(row?.used_at, "An undelivered code must be unusable");
+          await login(down, password, 403);
+
+          // Accounts created by staff, and older accounts, are not affected.
+          await login("mechanic.integration@example.com");
+        } finally {
+          delete process.env.EMAIL_VERIFICATION_REQUIRED;
+        }
+      },
+    );
+    await t.test(
+      "sign-up still works before migration 027 is applied",
+      async () => {
+        const file = require.resolve("../src/modules/auth/email-verification.repository");
+        const cached = require.cache[file];
+        delete require.cache[file];
+        const fresh = require(file);
+        const client = await appPool.connect();
+        try {
+          await client.query("BEGIN");
+          await client.query("ALTER TABLE users DROP COLUMN email_verified");
+          assert.equal(await fresh.hasColumn(client), false);
+          assert.equal(await fresh.needsVerification(client, customer.id), false);
+          await fresh.markVerified(client, customer.id);
+        } finally {
+          await client.query("ROLLBACK");
+          client.release();
+          require.cache[file] = cached;
+        }
+        assert.equal(await fresh.hasColumn(), true);
       },
     );
     await t.test(

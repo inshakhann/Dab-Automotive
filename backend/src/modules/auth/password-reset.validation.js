@@ -15,18 +15,24 @@ function emailRule() {
     .customSanitizer((value) => value.toLowerCase());
 }
 
-const forgotPasswordValidation = [emailRule()];
-
-const resetPasswordValidation = [
-  emailRule(),
-
-  body("otp")
+function otpRule() {
+  return body("otp")
     .isString()
     .withMessage("OTP must be provided as text.")
     .bail()
     .trim()
     .matches(/^[0-9]{6}$/)
-    .withMessage("OTP must contain exactly six digits."),
+    .withMessage("OTP must contain exactly six digits.");
+}
+
+const forgotPasswordValidation = [emailRule()];
+
+const verifyEmailValidation = [emailRule(), otpRule()];
+
+const resetPasswordValidation = [
+  emailRule(),
+
+  otpRule(),
 
   body("new_password")
     .isString()
@@ -49,4 +55,5 @@ const resetPasswordValidation = [
 module.exports = {
   forgotPasswordValidation,
   resetPasswordValidation,
+  verifyEmailValidation,
 };

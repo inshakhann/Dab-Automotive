@@ -1,6 +1,11 @@
 const bcrypt = require("bcrypt");
 const authRepository = require("./auth.repository");
 const { createAccessToken } = require("../../config/jwt");
+const {
+  verificationEnabled,
+  verificationRequired,
+  queueVerificationCode,
+} = require("./email-verification.service");
 
 async function registerUser(data) {
   const requestedRoleName = data.role || "customer";
@@ -16,6 +21,7 @@ async function registerUser(data) {
   const isStaffRequest = requestedRoleName !== "customer";
 
   const passwordHash = await bcrypt.hash(data.password, 12);
+  const mustVerify = await verificationRequired();
 
   const user = await authRepository.createUser({
     full_name: data.full_name,
@@ -27,21 +33,25 @@ async function registerUser(data) {
     role_id: customerRole.id,
     requested_role_id: isStaffRequest ? requestedRole.id : null,
     status: isStaffRequest ? "pending" : "active",
+    email_verified: !mustVerify,
   });
+
+  if (mustVerify) queueVerificationCode(user.email);
 
   return {
     ...user,
     role: "customer",
     requested_role: isStaffRequest ? requestedRoleName : null,
+    verification_required: mustVerify,
   };
 }
 
 const MAX_FAILED_ATTEMPTS = 5;
 const LOCK_DURATION_MS = 15 * 60 * 1000;
 
-function loginFailure(status, message) {
+function loginFailure(status, message, code) {
   return {
-    error: { status, message },
+    error: { status, message, code },
   };
 }
 
@@ -100,6 +110,15 @@ async function loginUser(data) {
         }
 
         return loginFailure(401, "Invalid email or password.");
+      }
+
+      // Only reached with the right password, so this reveals nothing to others.
+      if (verificationEnabled() && user.email_verified === false) {
+        return loginFailure(
+          403,
+          "Confirm your email first. Enter the code we sent you, or request a new one.",
+          "EMAIL_NOT_VERIFIED",
+        );
       }
 
       // Check account status only after verifying the password.

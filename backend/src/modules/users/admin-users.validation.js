@@ -1,5 +1,6 @@
 const { body } = require("express-validator");
 const { strictBody } = require("../../common/validation");
+const { phoneRule } = require("../../common/phone");
 function profileRules(optional = false) {
   const rule = (name) => (optional ? body(name).optional() : body(name));
   return [
@@ -13,11 +14,7 @@ function profileRules(optional = false) {
       .isEmail()
       .bail()
       .customSanitizer((v) => v.toLowerCase()),
-    rule("phone")
-      .isString()
-      .bail()
-      .trim()
-      .matches(/^\+?[0-9 ()-]{7,30}$/),
+    phoneRule(rule("phone")),
     body("preferred_language").optional().isIn(["en", "ur"]),
   ];
 }

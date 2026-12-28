@@ -1,4 +1,5 @@
 const { body } = require("express-validator");
+const { phoneRule } = require("../../common/phone");
 
 const registerValidation = [
   body("full_name")
@@ -22,13 +23,7 @@ const registerValidation = [
     .bail()
     .customSanitizer((value) => value.toLowerCase()),
 
-  body("phone")
-    .isString()
-    .withMessage("Phone must be provided as text.")
-    .bail()
-    .trim()
-    .matches(/^\+?[0-9 ()-]{7,30}$/)
-    .withMessage("Enter a valid phone number."),
+  phoneRule(body("phone")),
 
   body("password")
     .isString()

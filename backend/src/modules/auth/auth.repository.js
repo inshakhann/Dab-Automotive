@@ -10,6 +10,8 @@ async function findRoleByName(name) {
 }
 
 async function createUser(data) {
+  // The column only exists after migration 027; its default is true.
+  const unverified = data.email_verified === false;
   const result = await pool.query(
     `INSERT INTO users (
       full_name,
@@ -18,9 +20,9 @@ async function createUser(data) {
       password_hash,
       role_id,
       requested_role_id,
-      status
+      status${unverified ? ", email_verified" : ""}
     )
-    VALUES ($1, $2, $3, $4, $5, $6, $7)
+    VALUES ($1, $2, $3, $4, $5, $6, $7${unverified ? ", false" : ""})
     RETURNING
       id,
       full_name,

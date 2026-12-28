@@ -7,14 +7,19 @@ async function register(req, res, next) {
     // Only use fields that passed our validation rules.
     const data = matchedData(req, { locations: ["body"] });
 
-    const user = await authService.registerUser(data);
+    const { verification_required, ...user } =
+      await authService.registerUser(data);
 
     return res.status(201).json({
       success: true,
       message:
-        user.status === "pending"
+        (user.status === "pending"
           ? "Staff registration submitted. Approval is required."
-          : "Customer registered successfully.",
+          : "Customer registered successfully.") +
+        (verification_required
+          ? " Enter the code we emailed you to confirm your address."
+          : ""),
+      verification_required,
       user,
     });
   } catch (error) {
@@ -44,6 +49,7 @@ async function login(req, res, next) {
       return res.status(result.error.status).json({
         success: false,
         message: result.error.message,
+        ...(result.error.code ? { code: result.error.code } : {}),
       });
     }
 
