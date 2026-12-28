@@ -177,7 +177,7 @@ Blue is the customer, purple the owner, orange the mechanic, green the store man
 ### What happens to one request
 
 ```mermaid
-flowchart LR
+flowchart TD
     R["Request"] --> A{"Logged in?"}
     A -->|"No: 401"| X["Error reply"]
     A -->|"Yes"| P{"Role allowed?"}
@@ -236,35 +236,47 @@ Store orders have their own path: **Placed → Packed → Dispatched → Deliver
 
 ### Codes and reminders
 
+**Email codes** are used to confirm a new email address and to reset a password.
+
 ```mermaid
 flowchart TD
-    subgraph OTP["Email codes"]
-        A["Sign-up or forgotten password"] --> B["Create a 6-digit code<br/>store only its hash"]
-        B --> C["Send by email"]
-        C --> D{"Correct within 10 minutes<br/>and 5 tries?"}
-        D -->|"Yes"| E["Email confirmed<br/>or password changed"]
-        D -->|"No"| F["Ask for a new code"]
-        F --> B
-    end
-
-    subgraph REM["Booking reminders"]
-        G["Booking saved"] --> H["Plan reminders for<br/>24 hours and 2 hours before"]
-        H --> I{"Reminders on?<br/>server and admin setting"}
-        I -->|"No"| J["Nothing is sent"]
-        I -->|"Yes"| K["Scheduler finds due reminders"]
-        K --> L["In-app notification"]
-        K --> M["Email, if set up"]
-        K --> N["WhatsApp, if set up"]
-    end
+    A["Sign-up or forgotten password"] --> B["Create a 6-digit code,<br/>store only its hash"]
+    B --> C["Send by email"]
+    C --> D{"Correct within<br/>10 minutes and 5 tries?"}
+    D -->|"Yes"| E["Email confirmed<br/>or password changed"]
+    D -->|"No"| F["Ask for a new code"]
+    F --> B
 
     classDef step fill:#1D4ED8,stroke:#1E3A8A,color:#ffffff
     classDef ask fill:#B45309,stroke:#78350F,color:#ffffff
     classDef good fill:#047857,stroke:#064E3B,color:#ffffff
     classDef off fill:#475569,stroke:#1E293B,color:#ffffff
-    class A,B,C,G,H,K step
-    class D,I ask
-    class E,L,M,N good
-    class F,J off
+    class A,B,C step
+    class D ask
+    class E good
+    class F off
+```
+
+**Booking reminders** are planned 24 hours and 2 hours before the appointment, but are sent only when they are switched on.
+
+```mermaid
+flowchart TD
+    G["Booking saved"] --> H["Plan the 24-hour<br/>and 2-hour reminders"]
+    H --> I{"Reminders on?<br/>server and admin setting"}
+    I -->|"No"| J["Nothing is sent"]
+    I -->|"Yes"| K["Scheduler finds<br/>due reminders"]
+    K --> M["Email, if set up"]
+    K --> N["WhatsApp, if set up"]
+    K --> L["In-app notification"]
+
+    classDef step fill:#1D4ED8,stroke:#1E3A8A,color:#ffffff
+    classDef ask fill:#B45309,stroke:#78350F,color:#ffffff
+    classDef good fill:#047857,stroke:#064E3B,color:#ffffff
+    classDef off fill:#475569,stroke:#1E293B,color:#ffffff
+    class G,H,K step
+    class I ask
+    class L,M,N good
+    class J off
 ```
 
 ## Tech stack
@@ -504,7 +516,7 @@ GitHub Actions runs **Backend CI** and **Frontend CI** on every push to `main` a
 The app runs as Docker images on Alternate Clouds, with the database on Neon. Every release step is started by hand.
 
 ```mermaid
-flowchart LR
+flowchart TD
     A["Merge to main"] --> B["Check that CI passed"]
     B --> C["Run Production<br/>Database Migration"]
     B --> D["Run Docker Hub<br/>Publish"]
